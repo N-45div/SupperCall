@@ -13,6 +13,7 @@
     "rules": "node scripts/build-rules.mjs",
     "setup-agent": "node scripts/setup-agent.mjs",
     "call": "node scripts/call.mjs",
+    "deploy": "node scripts/deploy.mjs",
     "test": "node --test"
   },
   "license": "MIT"
