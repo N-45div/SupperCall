@@ -57,4 +57,7 @@ export function checkIntake({ meals_eaten, fluids_cups, appetite } = {}, meds) {
   return out;
 }
 
+// Every rule for one medicine (by generic name), for the draft cards in Box.
+export const rulesFor = (drug) => rules.filter((r) => r.drug === String(drug).toLowerCase().trim());
+
 export const ruleCount = rules.length;
