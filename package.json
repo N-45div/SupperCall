@@ -10,11 +10,12 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
+    "test": "node --test",
     "rules": "node scripts/build-rules.mjs",
     "setup-agent": "node scripts/setup-agent.mjs",
     "call": "node scripts/call.mjs",
-    "deploy": "node scripts/deploy.mjs",
-    "test": "node --test"
+    "schedule": "node scripts/schedule.mjs",
+    "deploy": "node scripts/deploy.mjs"
   },
   "license": "MIT"
 }
