@@ -9,3 +9,6 @@ data/tmp/
 *.log
 .DS_Store
 .claude/settings.local.json
+
+# Private planning notes (never commit)
+internal/
