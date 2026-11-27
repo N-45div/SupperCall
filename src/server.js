@@ -77,8 +77,14 @@ async function redFlagTool(req, res) {
 async function elevenLabsWebhook(req, res) {
   const raw = await readBody(req);
   const secret = runtime.get().webhook_secret || process.env.ELEVENLABS_WEBHOOK_SECRET;
-  const verified = secret ? verifyElevenLabs(raw, req.headers['elevenlabs-signature'], secret) : null;
-  if (secret && !verified) {
+  // The URL is public, so never accept unsigned call data (it would let anyone
+  // write fake calls). Without a secret, scripts/call.mjs polls instead.
+  if (!secret) {
+    logEvent('webhook.rejected', { reason: 'no signing secret configured' });
+    return send(res, 503, { error: 'webhook signing secret not configured' });
+  }
+  const verified = verifyElevenLabs(raw, req.headers['elevenlabs-signature'], secret);
+  if (!verified) {
     logEvent('webhook.rejected', { reason: 'bad signature' });
     return send(res, 401, { error: 'bad signature' });
   }
@@ -99,7 +105,14 @@ async function elevenLabsWebhook(req, res) {
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-function statusPage(res) {
+// The status page shows health information, so it needs the private key that
+// setup-agent prints (…/?k=<status_key>). Without it: a bare "I'm awake".
+function statusPage(req, res) {
+  const key = runtime.get().status_key;
+  const given = new URL(req.url, 'http://x').searchParams.get('k') || '';
+  if (!key || !safeEqual(given, key)) {
+    return send(res, 401, '<!doctype html><meta charset="utf-8"><title>Supper Call</title><p>Supper Call is awake. This page is private.</p>', 'text/html; charset=utf-8');
+  }
   const calls = listCalls().slice(0, 10);
   const rows = calls.map((c) => `
     <article>
@@ -120,7 +133,7 @@ ${rows}`, 'text/html; charset=utf-8');
 }
 
 const routes = {
-  'GET /': (req, res) => statusPage(res),
+  'GET /': statusPage,
   'GET /healthz': (req, res) => send(res, 200, { ok: true, awake_since: startedAt.toISOString(), sprite: IS_SPRITE }),
   'POST /tools/check-foods': checkFoodsTool,
   'POST /tools/red-flag': redFlagTool,

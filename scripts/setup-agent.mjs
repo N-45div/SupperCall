@@ -21,6 +21,7 @@ if (!/^https:\/\//.test(url)) die('Pass --url https://<public URL of this server
 
 const rt = runtime.get();
 const toolToken = rt.tool_token || crypto.randomBytes(24).toString('base64url');
+const statusKey = rt.status_key || crypto.randomBytes(18).toString('base64url');
 console.log(`• ElevenLabs via ${connectorMode('elevenlabs')}`);
 
 // 1. Tools (standalone resources, referenced by id from the agent)
@@ -34,7 +35,7 @@ for (const [key, tool_config] of Object.entries(tools(url, toolToken))) {
     console.log(`• created tool ${key} (${toolIds[key]})`);
   }
 }
-runtime.set({ tool_ids: toolIds, tool_token: toolToken, public_url: url });
+runtime.set({ tool_ids: toolIds, tool_token: toolToken, status_key: statusKey, public_url: url });
 
 // 2. Agent
 const cfg = agentConfig({ toolIds: Object.values(toolIds), llm: args.llm, voiceId: args.voice });
@@ -83,4 +84,5 @@ if (webhookId) {
   console.log('• agent sends post-call webhooks to the Sprite');
 }
 
-console.log('\n✓ Ready. Place a test call with: node scripts/call.mjs --to +<your number>');
+console.log(`\n✓ Ready. Private status page: ${url}/?k=${statusKey}`);
+console.log('  Place a test call with: node scripts/call.mjs --to +<your number>');

@@ -11,7 +11,8 @@ const dataDir = mkdtempSync(path.join(os.tmpdir(), 'supper-call-test-'));
 process.env.DATA_DIR = dataDir;
 const TOKEN = 'test-tool-token';
 const SECRET = 'test-webhook-secret';
-writeFileSync(path.join(dataDir, 'runtime.json'), JSON.stringify({ tool_token: TOKEN, webhook_secret: SECRET }));
+const STATUS_KEY = 'test-status-key';
+writeFileSync(path.join(dataDir, 'runtime.json'), JSON.stringify({ tool_token: TOKEN, webhook_secret: SECRET, status_key: STATUS_KEY }));
 
 const { checkFoods, checkIntake } = await import('../src/rules.js');
 const { server } = await import('../src/server.js');
@@ -112,6 +113,12 @@ test('signed post-call webhook is recorded with label findings', async () => {
   assert.equal(call.facts.meals_eaten, 1);
   assert.equal(call.verified, true);
   assert.deepEqual(call.findings.map((f) => f.rule_id).sort(), ['glipizide-low-intake', 'simvastatin-grapefruit']);
-  const page = await (await fetch(`${base}/`)).text();
+  const page = await (await fetch(`${base}/?k=${STATUS_KEY}`)).text();
   assert.match(page, /caloric intake is deficient/);
+});
+
+test('status page is private without the key', async () => {
+  const res = await fetch(`${base}/`);
+  assert.equal(res.status, 401);
+  assert.doesNotMatch(await res.text(), /grapefruit|caloric/);
 });
