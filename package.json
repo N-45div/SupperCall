@@ -11,8 +11,9 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "rules": "node scripts/build-rules.mjs",
-    "demo": "node scripts/demo.mjs",
-    "test": "node --test test/"
+    "setup-agent": "node scripts/setup-agent.mjs",
+    "call": "node scripts/call.mjs",
+    "test": "node --test"
   },
   "license": "MIT"
 }
