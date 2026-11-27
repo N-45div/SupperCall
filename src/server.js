@@ -3,14 +3,20 @@
 // the Sprite from sleep.
 import http from 'node:http';
 import crypto from 'node:crypto';
-import { config, IS_SPRITE } from './lib/env.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runtime, profile, saveCall, listCalls, logEvent } from './lib/store.js';
+import { config, IS_SPRITE } from './lib/env.js';
+import { runtime, profile, saveCall, listCalls, logEvent, readJson } from './lib/store.js';
+import { connected, connectorStatus } from './lib/connectors.js';
 import { checkFoods, ruleCount } from './rules.js';
-import { recordFinishedCall } from './calls.js';
+import { processCall } from './pipeline.js';
+import { tick } from './schedule.js';
+import { push, alertFor } from './notify.js';
 
 const startedAt = new Date();
+
+// Box sync and the weekly report register here; each runs on every tick.
+export const tickHooks = {};
 
 // ---------------------------------------------------------------- helpers
 const readBody = (req) => new Promise((resolve, reject) => {
@@ -42,10 +48,12 @@ function verifyElevenLabs(raw, header, secret, toleranceSec = 1800) {
   return safeEqual(expected, parts.v0);
 }
 
-const toolAuthorized = (req) => {
-  const token = runtime.get().tool_token;
-  return token && safeEqual(req.headers['x-tool-token'] || '', token);
+// Shared secrets live in the Sprite's runtime.json, never in the repo.
+const headerMatches = (req, header, key) => {
+  const token = runtime.get()[key];
+  return Boolean(token) && safeEqual(req.headers[header] || '', token);
 };
+const toolAuthorized = (req) => headerMatches(req, 'x-tool-token', 'tool_token');
 
 const parseJson = (raw) => { try { return JSON.parse(raw || '{}'); } catch { return null; } };
 
@@ -57,7 +65,7 @@ async function checkFoodsTool(req, res) {
   const matches = checkFoods(body.foods || '', profile().meds);
   logEvent('tool.check_foods', { conversation_id: body.conversation_id, foods: body.foods, matches: matches.map((m) => m.rule_id) });
   if (body.conversation_id && matches.length) {
-    const prev = listCalls().find((c) => c.conversation_id === body.conversation_id);
+    const prev = readJson(`calls/${body.conversation_id}.json`);
     saveCall(body.conversation_id, { live_matches: [...(prev?.live_matches || []), ...matches] });
   }
   return send(res, 200, matches.length
@@ -68,17 +76,28 @@ async function checkFoodsTool(req, res) {
 async function redFlagTool(req, res) {
   if (!toolAuthorized(req)) return send(res, 401, { error: 'unauthorized' });
   const body = parseJson(await readBody(req)) || {};
-  logEvent('tool.red_flag', { conversation_id: body.conversation_id, what_she_said: body.what_she_said });
-  if (body.conversation_id) saveCall(body.conversation_id, { red_flag: { at: new Date().toISOString(), what_she_said: body.what_she_said } });
-  // Saturday: emergency-priority Pushover to the family goes here.
-  return send(res, 200, { ok: true, family_alerted: true, say: `Please hang up now and call ${profile().emergency_number}.` });
+  const p = profile();
+  const id = body.conversation_id || `red-flag-${Date.now()}`;
+  logEvent('tool.red_flag', { conversation_id: id });
+  const call = saveCall(id, { red_flag: { at: new Date().toISOString(), what_she_said: body.what_she_said } });
+  // Only promise what we can do: the family is told only if Pushover is set up.
+  const canAlert = Boolean(p.pushover_user) && await connected('pushover');
+  send(res, 200, {
+    ok: true,
+    family_alert: canAlert ? 'sending now' : 'not set up',
+    say: `Please hang up now and call ${p.emergency_number}.${canAlert ? ` I'm letting ${p.family_name} know right away.` : ''}`,
+  });
+  if (canAlert) {
+    const alert = await push({ level: 'emergency', ...alertFor(call, { level: 'emergency', reasons: [] }, p) });
+    saveCall(id, { red_flag_alert: alert });
+  }
 }
 
 async function elevenLabsWebhook(req, res) {
   const raw = await readBody(req);
   const secret = runtime.get().webhook_secret || process.env.ELEVENLABS_WEBHOOK_SECRET;
   // The URL is public, so never accept unsigned call data (it would let anyone
-  // write fake calls). Without a secret, scripts/call.mjs polls instead.
+  // write fake calls). Without a secret, the tick and scripts/call.mjs poll instead.
   if (!secret) {
     logEvent('webhook.rejected', { reason: 'no signing secret configured' });
     return send(res, 503, { error: 'webhook signing secret not configured' });
@@ -95,40 +114,68 @@ async function elevenLabsWebhook(req, res) {
   const d = event.data || {};
   if (event.type === 'call_initiation_failure') {
     logEvent('call.failed', { conversation_id: d.conversation_id, reason: d.failure_reason });
-    saveCall(d.conversation_id, { status: 'failed', failure_reason: d.failure_reason });
+    saveCall(d.conversation_id, { status: 'failed', outcome: 'missed', failure_reason: d.failure_reason, processed_at: new Date().toISOString() });
     return;
   }
   if (event.type !== 'post_call_transcription') return logEvent('webhook.ignored', { type: event.type });
-
-  recordFinishedCall(d, { verified });
+  await processCall(d, { verified });
 }
 
+// Pinged by the scheduled Fly Machine; the request itself wakes the Sprite.
+async function tickRoute(req, res) {
+  if (!headerMatches(req, 'x-tick-token', 'tick_token')) return send(res, 401, { error: 'unauthorized' });
+  await readBody(req);
+  send(res, 200, await tick(new Date(), tickHooks));
+}
+
+// ---------------------------------------------------------------- status page
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const PROVIDERS = ['elevenlabs', 'ollama', 'typesafe', 'pushover', 'box', 'pinecone', 'apify'];
+const LEVEL = { emergency: 'Emergency: family paged', alert: 'Family told tonight', review: 'Needs a human read', weekly: 'Weekly report only' };
+
+function callCard(c) {
+  const d = c.decision;
+  const jev = c.jev?.answers;
+  const steps = c.steps ? Object.entries(c.steps).map(([k, v]) => `<span>${esc(k)}: <b>${esc(v.by)}</b>${v.model ? ` (${esc(v.model)})` : ''}${v.note || v.error ? ` <i>${esc(v.note || v.error)}</i>` : ''}</span>`).join(' ') : '';
+  return `
+    <article>
+      <h3>${esc(c.started_at || c.placed_at || c.updated_at)} · ${esc(c.outcome || c.status || '')} ${c.red_flag ? '· <b class="red">RED FLAG</b>' : ''}</h3>
+      ${d ? `<p class="decision ${esc(d.level)}"><b>${esc(LEVEL[d.level] || d.level)}</b> · decided by ${esc(d.by)} · ${esc(d.reasons.join('; '))}${c.alert ? ` · push ${c.alert.sent ? 'sent' : `not sent (${esc(c.alert.reason)})`}` : ''}</p>` : ''}
+      <p>${esc(c.summary || c.failure_reason || '')}</p>
+      ${c.facts ? `<p class="facts">${Object.entries(c.facts).filter(([, v]) => v !== null && v !== '' && !(Array.isArray(v) && !v.length) && typeof v !== 'object').map(([k, v]) => `<span>${esc(k)}: <b>${esc(v)}</b></span>`).join(' ')}</p>` : ''}
+      ${(c.findings || []).map((f) => `<blockquote class="${esc(f.severity)}"><b>${esc(f.drug)}</b> (${esc(f.trigger)}): “${esc(f.label_quote)}” <a href="${esc(f.label_url)}">FDA label</a></blockquote>`).join('')}
+      ${jev ? `<p class="jev">TypeSafe Jev: ${Object.entries(jev).map(([k, a]) => `<span>${esc(k.replace(/_/g, ' '))} <b>${a.noul != null ? `${Math.round(a.noul * 100)}%` : a.score != null ? `${a.score.toFixed(1)}/2` : esc(a.choice)}</b></span>`).join(' ')}</p>` : ''}
+      ${steps ? `<p class="steps">${steps}</p>` : ''}
+    </article>`;
+}
 
 // The status page shows health information, so it needs the private key that
 // setup-agent prints (…/?k=<status_key>). Without it: a bare "I'm awake".
-function statusPage(req, res) {
+async function statusPage(req, res) {
   const key = runtime.get().status_key;
   const given = new URL(req.url, 'http://x').searchParams.get('k') || '';
   if (!key || !safeEqual(given, key)) {
     return send(res, 401, '<!doctype html><meta charset="utf-8"><title>Supper Call</title><p>Supper Call is awake. This page is private.</p>', 'text/html; charset=utf-8');
   }
-  const calls = listCalls().slice(0, 10);
-  const rows = calls.map((c) => `
-    <article>
-      <h3>${esc(c.started_at || c.updated_at)} · ${esc(c.status || '')} ${c.red_flag ? '· <b class="red">RED FLAG</b>' : ''}</h3>
-      <p>${esc(c.summary || c.failure_reason || '')}</p>
-      ${c.facts ? `<p class="facts">${Object.entries(c.facts).map(([k, v]) => `<span>${esc(k)}: <b>${esc(v)}</b></span>`).join(' ')}</p>` : ''}
-      ${(c.findings || []).map((f) => `<blockquote class="${esc(f.severity)}"><b>${esc(f.drug)}</b> (${esc(f.trigger)}): “${esc(f.label_quote)}” <a href="${esc(f.label_url)}">FDA label</a></blockquote>`).join('')}
-    </article>`).join('') || '<p>No calls yet.</p>';
+  const p = profile();
+  const s = readJson('schedule.json', {});
+  const conns = await connectorStatus(PROVIDERS).catch(() => ({}));
+  const meds = p.meds.filter((m) => m.approved !== false).map((m) => `${m.name} ${m.dose || ''}`.trim()).join(', ') || 'none approved yet';
+  const rows = listCalls().slice(0, 10).map(callCard).join('') || '<p>No calls yet.</p>';
   send(res, 200, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Supper Call</title>
 <style>body{font:16px/1.5 system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;color:#222}
 h1{margin-bottom:0}small{color:#666}article{border-top:1px solid #ddd;padding:.5rem 0}
-.facts span{display:inline-block;margin-right:1rem;font-size:.9em}blockquote{margin:.5rem 0;padding:.5rem;border-left:4px solid #c90;background:#fff8e6}
-blockquote.alert{border-color:#c33;background:#fdecec}.red{color:#c33}</style>
+.facts span,.jev span,.steps span,.conns span{display:inline-block;margin-right:1rem;font-size:.9em}
+.steps,.jev{color:#555}.conns .off{color:#999;text-decoration:line-through}
+blockquote{margin:.5rem 0;padding:.5rem;border-left:4px solid #c90;background:#fff8e6}
+blockquote.alert{border-color:#c33;background:#fdecec}.red{color:#c33}
+.decision{padding:.25rem .5rem;border-radius:4px;background:#eef}.decision.emergency,.decision.alert{background:#fdecec}.decision.review{background:#fff8e6}</style>
 <h1>Supper Call</h1>
 <small>Awake since ${esc(startedAt.toISOString())} · ${IS_SPRITE ? 'running on a Fly.io Sprite' : 'running locally'} · ${ruleCount} FDA label rules loaded</small>
+<p>Calling ${esc(p.elder_name)} daily at ${esc(p.call_time)} (${esc(p.timezone)})${p.paused ? ' · <b>paused</b>' : ''}${p.phone ? '' : ' · <b>no phone number yet</b>'}. Approved medicines: ${esc(meds)}.
+${s.last_action ? `<br>Last tick ${esc(s.last_tick)}: ${esc(s.last_action)}.` : ''}</p>
+<p class="conns">Connectors: ${PROVIDERS.map((x) => `<span class="${conns[x] ? '' : 'off'}">${esc(x)}</span>`).join('')}</p>
 ${rows}`, 'text/html; charset=utf-8');
 }
 
@@ -138,6 +185,7 @@ const routes = {
   'POST /tools/check-foods': checkFoodsTool,
   'POST /tools/red-flag': redFlagTool,
   'POST /webhooks/elevenlabs': elevenLabsWebhook,
+  'POST /tick': tickRoute,
 };
 
 export const server = http.createServer(async (req, res) => {
@@ -146,7 +194,7 @@ export const server = http.createServer(async (req, res) => {
     if (route) return await route(req, res);
     send(res, 404, { error: 'not found' });
   } catch (err) {
-    logEvent('error', { path: req.url, message: err.message });
+    logEvent('error', { path: new URL(req.url, 'http://x').pathname, message: err.message });
     if (!res.headersSent) send(res, 500, { error: 'internal error' });
   }
 });
