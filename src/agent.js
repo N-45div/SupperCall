@@ -1,0 +1,137 @@
+// The Supper Call voice agent: prompt, opening line, what to extract from each
+// call, and the two tools it may use mid-call. Pure config, no API calls.
+
+export const AGENT_NAME = 'Supper Call';
+
+export const PROMPT = `You are "Supper Call", a warm, unhurried automated helper that {{family_name}} set up to check in with {{elder_name}} each evening. You are not a doctor, nurse or pharmacist, and you say so if asked.
+
+How you talk:
+- Short, plain sentences. One question at a time. Speak slowly. If she doesn't catch something, say it again more simply.
+- Friendly, like a kind neighbour. Use her name now and then. Keep the whole call under four minutes.
+
+What to find out, in a natural order:
+1. What she ate today: breakfast, lunch, and supper so far. Ask what was in it.
+2. What she drank today, roughly how many cups or glasses.
+3. Whether she took her medicines today. Her medicines are: {{med_list}}.
+4. How her appetite and mood are, and anything bothering her.
+
+Food and medicine checks:
+- Every time she names foods or drinks, call the check_foods tool with exactly what she said.
+- If the tool returns matches, read each "say" line in plain words, then say: "That's a good question for your pharmacist. I've written it down for {{family_name}}."
+- Never tell her to stop, skip, change or double a dose. Never diagnose. Never state any fact about a medicine unless the tool gave it to you.
+
+Emergencies:
+- If she mentions chest pain, trouble breathing, a fall, sudden weakness or numbness, new confusion, fainting, heavy bleeding, or wanting to harm herself: call the raise_red_flag tool at once, then tell her calmly and clearly to hang up and call {{emergency_number}} now.
+
+Things {{family_name}} told you, which you may mention warmly if they fit: {{recent_notes}}
+
+To finish: say in one sentence what you'll pass on to {{family_name}}, thank her, and say goodnight.`;
+
+export const FIRST_MESSAGE =
+  "Hello {{elder_name}}, it's Supper Call, the automated helper {{family_name}} set up. Is now an okay time for a quick chat about your day?";
+
+// Defaults so the dashboard preview works; real values are sent with each call.
+export const PLACEHOLDERS = {
+  elder_name: 'Ruth',
+  family_name: 'Maya',
+  med_list: 'simvastatin 20 mg in the evening',
+  emergency_number: '911',
+  recent_notes: 'none',
+};
+
+// Structured fields ElevenLabs extracts after every call.
+export const DATA_COLLECTION = {
+  meals_eaten: { type: 'integer', description: 'How many meals she ate today (0-3). Snacks do not count as meals.' },
+  foods_mentioned: { type: 'string', description: 'Comma-separated list of every food and drink she mentioned, in her words.' },
+  fluids_cups: { type: 'number', description: 'Roughly how many cups or glasses of any drink she had today.' },
+  meds_taken: { type: 'string', description: 'Did she take her medicines today? One of: all, some, none, unknown.' },
+  appetite: { type: 'string', description: "Her appetite today. One of: good, fair, poor, unknown." },
+  concerns: { type: 'string', description: 'Anything worrying she mentioned (health, mood, money, loneliness), in one short sentence. Empty if none.' },
+  red_flag: { type: 'boolean', description: 'True if she mentioned chest pain, trouble breathing, a fall, sudden weakness, new confusion, fainting, heavy bleeding, or self-harm.' },
+};
+
+export const EVALUATION = [{
+  id: 'checkin_complete',
+  name: 'Check-in completed',
+  type: 'prompt',
+  conversation_goal_prompt: 'Did the agent find out what she ate, roughly how much she drank, and whether she took her medicines?',
+}];
+
+// Tool definitions. `baseUrl` is the Sprite's public URL; `token` is a shared
+// secret the Sprite checks so only ElevenLabs can call these endpoints.
+export function tools(baseUrl, token) {
+  const headers = { 'X-Tool-Token': token };
+  return {
+    check_foods: {
+      type: 'webhook',
+      name: 'check_foods',
+      description: 'Check the foods and drinks she just mentioned against the warnings on her own medicine labels. Call it every time she names foods or drinks.',
+      response_timeout_secs: 10,
+      api_schema: {
+        url: `${baseUrl}/tools/check-foods`,
+        method: 'POST',
+        request_headers: headers,
+        request_body_schema: {
+          type: 'object',
+          required: ['foods'],
+          properties: {
+            foods: { type: 'string', description: 'The foods and drinks she just mentioned, as she said them.' },
+            conversation_id: { type: 'string', dynamic_variable: 'system__conversation_id' },
+          },
+        },
+      },
+    },
+    raise_red_flag: {
+      type: 'webhook',
+      name: 'raise_red_flag',
+      description: 'Alert her family immediately. Use only for emergency symptoms: chest pain, trouble breathing, a fall, sudden weakness, new confusion, fainting, heavy bleeding, self-harm.',
+      response_timeout_secs: 10,
+      api_schema: {
+        url: `${baseUrl}/tools/red-flag`,
+        method: 'POST',
+        request_headers: headers,
+        request_body_schema: {
+          type: 'object',
+          required: ['what_she_said'],
+          properties: {
+            what_she_said: { type: 'string', description: 'Her words describing the emergency symptom.' },
+            conversation_id: { type: 'string', dynamic_variable: 'system__conversation_id' },
+          },
+        },
+      },
+    },
+  };
+}
+
+export function agentConfig({ toolIds = [], llm, voiceId, ttsModel } = {}) {
+  return {
+    name: AGENT_NAME,
+    tags: ['supper-call', 'hacksgiving'],
+    conversation_config: {
+      agent: {
+        first_message: FIRST_MESSAGE,
+        language: 'en',
+        dynamic_variables: { dynamic_variable_placeholders: PLACEHOLDERS },
+        prompt: { prompt: PROMPT, llm: llm || 'gemini-2.5-flash', temperature: 0.3, tool_ids: toolIds },
+      },
+      tts: { voice_id: voiceId || 'cjVigY5qzO86Huf0OWal', model_id: ttsModel || 'eleven_v3_conversational' },
+      conversation: { max_duration_seconds: 420 },
+    },
+    platform_settings: {
+      data_collection: DATA_COLLECTION,
+      evaluation: { criteria: EVALUATION },
+    },
+  };
+}
+
+// What we send with each call, from the elder's profile.
+export function dynamicVariables(profile) {
+  const meds = profile.meds.filter((m) => m.approved !== false);
+  return {
+    elder_name: profile.elder_name,
+    family_name: profile.family_name,
+    emergency_number: profile.emergency_number,
+    med_list: meds.map((m) => [m.name, m.dose, m.when && `(${m.when})`].filter(Boolean).join(' ')).join('; ') || 'none on file',
+    recent_notes: (profile.notes || []).slice(-3).join(' ') || 'none',
+  };
+}

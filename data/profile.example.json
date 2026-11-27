@@ -1,0 +1,16 @@
+{
+  "elder_name": "Ruth",
+  "family_name": "Maya",
+  "emergency_number": "911",
+  "timezone": "America/Los_Angeles",
+  "call_time": "17:30",
+  "meds": [
+    { "name": "simvastatin", "dose": "20 mg", "when": "evening", "approved": true },
+    { "name": "glipizide", "dose": "5 mg", "when": "breakfast", "approved": true },
+    { "name": "lisinopril", "dose": "10 mg", "when": "morning", "approved": true }
+  ],
+  "notes": [
+    "Last week she said the soup tasted metallic.",
+    "She loves talking about her garden tomatoes."
+  ]
+}
