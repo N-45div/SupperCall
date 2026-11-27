@@ -1,0 +1,447 @@
+{
+  "generated_at": "2026-11-27T14:14:53.641Z",
+  "source": "openFDA drug label API (api.fda.gov/drug/label.json); quotes are verbatim label text",
+  "disclaimer": "Quotes are for prompting a conversation with a pharmacist or doctor. They are not medical advice.",
+  "rules": [
+    {
+      "id": "simvastatin-grapefruit",
+      "drug": "simvastatin",
+      "kind": "food",
+      "severity": "alert",
+      "foods": [
+        "grapefruit",
+        "grapefruit juice"
+      ],
+      "say": "Your simvastatin label mentions grapefruit juice.",
+      "question": "Is grapefruit safe with my simvastatin, and how much?",
+      "rxcui": "36567",
+      "label": {
+        "quote": "Inform patients that the risk is also increased when taking certain types of medication or consuming grapefruit juice and they should discuss all medication, both prescription and over the counter, with their healthcare provider.",
+        "section": "information_for_patients",
+        "set_id": "00896fff-081d-4553-be8c-1999a8a73dda",
+        "effective_time": "20260226",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=00896fff-081d-4553-be8c-1999a8a73dda"
+      }
+    },
+    {
+      "id": "lovastatin-grapefruit",
+      "drug": "lovastatin",
+      "kind": "food",
+      "severity": "alert",
+      "foods": [
+        "grapefruit",
+        "grapefruit juice"
+      ],
+      "say": "Your lovastatin label mentions grapefruit juice.",
+      "question": "Is grapefruit safe with my lovastatin?",
+      "rxcui": "6472",
+      "label": {
+        "quote": "Strong inhibitors of CYP3A4 (e.g., itraconazole, ketoconazole, posaconazole, voriconazole, clarithromycin, telithromycin, HIV protease inhibitors, boceprevir, telaprevir, nefazodone, erythromycin, and cobicistat-containing products), and grapefruit juice increase the risk of myopathy by reducing the elimination of lovastatin (see CONTRAINDICATIONS , WARNINGS , Myopathy/Rhabdomyolysis , and CLINICAL PHARMACOLOGY , Pharmacokinetics ).",
+        "section": "drug_interactions",
+        "set_id": "027bd594-6a0a-4e6d-bd3c-4f33fdb4166a",
+        "effective_time": "20200401",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=027bd594-6a0a-4e6d-bd3c-4f33fdb4166a"
+      }
+    },
+    {
+      "id": "atorvastatin-grapefruit",
+      "drug": "atorvastatin",
+      "kind": "food",
+      "severity": "note",
+      "foods": [
+        "grapefruit",
+        "grapefruit juice"
+      ],
+      "say": "Your atorvastatin label mentions grapefruit juice.",
+      "question": "How much grapefruit is OK with my atorvastatin?",
+      "rxcui": "83367",
+      "label": {
+        "quote": "Inform patients that the risk is also increased when taking certain types of medication or consuming large quantities of grapefruit juice and they should discuss all medication, both prescription and over the counter, with their healthcare provider.",
+        "section": "information_for_patients",
+        "set_id": "00afce9b-48c9-487a-a738-e359c005c707",
+        "effective_time": "20250828",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=00afce9b-48c9-487a-a738-e359c005c707"
+      }
+    },
+    {
+      "id": "felodipine-grapefruit",
+      "drug": "felodipine",
+      "kind": "food",
+      "severity": "alert",
+      "foods": [
+        "grapefruit",
+        "grapefruit juice"
+      ],
+      "say": "Your felodipine label mentions grapefruit.",
+      "question": "Is grapefruit safe with my felodipine?",
+      "rxcui": "4316",
+      "label": {
+        "quote": "Co-administration of CYP3A4 inhibitors (e.g., ketoconazole, itraconazole, erythromycin, grapefruit juice, cimetidine) with felodipine may lead to several-fold increases in the plasma levels of felodipine, either due to an increase in bioavailability or due to a decrease in metabolism.",
+        "section": "drug_interactions",
+        "set_id": "05feb0a1-8a0c-4d8a-9b86-5e700ea6fd64",
+        "effective_time": "20231204",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=05feb0a1-8a0c-4d8a-9b86-5e700ea6fd64"
+      }
+    },
+    {
+      "id": "nifedipine-grapefruit",
+      "drug": "nifedipine",
+      "kind": "food",
+      "severity": "alert",
+      "foods": [
+        "grapefruit",
+        "grapefruit juice"
+      ],
+      "say": "Your nifedipine label mentions grapefruit.",
+      "question": "Is grapefruit safe with my nifedipine?",
+      "rxcui": "7417",
+      "label": {
+        "quote": "In healthy volunteers, a single dose co-administration of 250 mL double strength grapefruit juice with 10 mg nifedipine increased AUC and C max by factors of 1.35 and 1.13, respectively.",
+        "section": "drug_interactions",
+        "set_id": "1b98b011-793c-ed92-e063-6294a90ac2bc",
+        "effective_time": "20240623",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=1b98b011-793c-ed92-e063-6294a90ac2bc"
+      }
+    },
+    {
+      "id": "warfarin-vitamin-k",
+      "drug": "warfarin",
+      "kind": "food",
+      "severity": "note",
+      "foods": [
+        "spinach",
+        "kale",
+        "collard greens",
+        "collards",
+        "turnip greens",
+        "broccoli",
+        "brussels sprouts",
+        "green salad",
+        "lettuce",
+        "swiss chard",
+        "mustard greens",
+        "cabbage",
+        "green tea",
+        "cranberry",
+        "cranberry juice"
+      ],
+      "say": "Your warfarin label talks about keeping vitamin K foods, like leafy greens, steady from week to week.",
+      "question": "I ate a lot more (or less) leafy greens than usual this week. Do I need an INR check?",
+      "rxcui": "11289",
+      "label": {
+        "quote": "Eat a normal, balanced diet to maintain a consistent intake of vitamin K.",
+        "section": "information_for_patients",
+        "set_id": "0cbce382-9c88-4f58-ae0f-532a841e8f95",
+        "effective_time": "20250617",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=0cbce382-9c88-4f58-ae0f-532a841e8f95"
+      }
+    },
+    {
+      "id": "lisinopril-potassium",
+      "drug": "lisinopril",
+      "kind": "food",
+      "severity": "alert",
+      "foods": [
+        "salt substitute",
+        "nusalt",
+        "no salt",
+        "nosalt",
+        "lite salt",
+        "potassium supplement"
+      ],
+      "say": "Your lisinopril label mentions salt substitutes that contain potassium.",
+      "question": "Can I use a potassium salt substitute with my lisinopril?",
+      "rxcui": "29046",
+      "label": {
+        "quote": "Tell patients not to use salt substitutes containing potassium without consulting their physician.",
+        "section": "information_for_patients",
+        "set_id": "021831ab-dfeb-40fc-aede-4aa1fbb8d918",
+        "effective_time": "20230818",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=021831ab-dfeb-40fc-aede-4aa1fbb8d918"
+      }
+    },
+    {
+      "id": "losartan-potassium",
+      "drug": "losartan",
+      "kind": "food",
+      "severity": "alert",
+      "foods": [
+        "salt substitute",
+        "nusalt",
+        "no salt",
+        "nosalt",
+        "lite salt",
+        "potassium supplement"
+      ],
+      "say": "Your losartan label mentions potassium and salt substitutes.",
+      "question": "Can I use a potassium salt substitute with my losartan?",
+      "rxcui": "52175",
+      "label": {
+        "quote": "Advise patients receiving losartan potassium tablets not to use potassium supplements or salt substitutes containing potassium without consulting their healthcare provider [see Drug Interactions (7.1) ].",
+        "section": "information_for_patients",
+        "set_id": "021cd76a-b093-4704-8410-5e7d01e20a54",
+        "effective_time": "20260827",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=021cd76a-b093-4704-8410-5e7d01e20a54"
+      }
+    },
+    {
+      "id": "spironolactone-potassium",
+      "drug": "spironolactone",
+      "kind": "food",
+      "severity": "alert",
+      "foods": [
+        "salt substitute",
+        "nusalt",
+        "no salt",
+        "nosalt",
+        "lite salt",
+        "potassium supplement",
+        "banana",
+        "bananas"
+      ],
+      "say": "Your spironolactone label talks about potassium.",
+      "question": "How much potassium-rich food is OK with my spironolactone?",
+      "rxcui": "9997",
+      "label": {
+        "quote": "Patients who receive spironolactone should be advised to avoid potassium supplements and foods containing high levels of potassium, including salt substitutes.",
+        "section": "information_for_patients",
+        "set_id": "08738ad4-1607-4d55-af71-6790477353bd",
+        "effective_time": "20261008",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=08738ad4-1607-4d55-af71-6790477353bd"
+      }
+    },
+    {
+      "id": "levothyroxine-timing",
+      "drug": "levothyroxine",
+      "kind": "food",
+      "severity": "note",
+      "foods": [
+        "coffee",
+        "soy",
+        "soybean",
+        "walnuts",
+        "fiber",
+        "calcium",
+        "grapefruit juice",
+        "milk",
+        "breakfast"
+      ],
+      "say": "Your levothyroxine label says when to take it relative to food.",
+      "question": "Am I taking my levothyroxine at the right time around breakfast and coffee?",
+      "rxcui": "10582",
+      "label": {
+        "quote": "Instruct patients to take levothyroxine sodium tablets as a single dose, preferably on an empty stomach, one-half to one hour before breakfast with a full glass of water to avoid choking or gagging.",
+        "section": "information_for_patients",
+        "set_id": "008de8fd-150f-4022-8ccb-c8bfa94875c7",
+        "effective_time": "20260324",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=008de8fd-150f-4022-8ccb-c8bfa94875c7"
+      }
+    },
+    {
+      "id": "ciprofloxacin-dairy",
+      "drug": "ciprofloxacin",
+      "kind": "food",
+      "severity": "note",
+      "foods": [
+        "milk",
+        "yogurt",
+        "yoghurt",
+        "cheese",
+        "dairy",
+        "calcium-fortified juice",
+        "calcium"
+      ],
+      "say": "Your ciprofloxacin label mentions dairy products.",
+      "question": "How far apart should I keep dairy and my ciprofloxacin?",
+      "rxcui": "2551",
+      "label": {
+        "quote": "Ciprofloxacin tablets should not be taken with dairy products (like milk or yogurt) or calcium-fortified juices alone since absorption of ciprofloxacin may be significantly reduced; however, ciprofloxacin tablets may be taken with a meal that contains these products.",
+        "section": "information_for_patients",
+        "set_id": "0c355077-7361-41d0-9e82-eb31beaf5daa",
+        "effective_time": "20250306",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=0c355077-7361-41d0-9e82-eb31beaf5daa"
+      }
+    },
+    {
+      "id": "alendronate-timing",
+      "drug": "alendronate",
+      "kind": "food",
+      "severity": "note",
+      "foods": [
+        "coffee",
+        "orange juice",
+        "juice",
+        "breakfast",
+        "mineral water",
+        "tea"
+      ],
+      "say": "Your alendronate label says to take it with plain water before food.",
+      "question": "Am I taking my alendronate the right way before breakfast?",
+      "rxcui": "46041",
+      "label": {
+        "quote": "Instruct patients that the expected benefits of FOSAMAX may only be obtained when it is taken with plain water the first thing upon arising for the day at least 30 minutes before the first food, beverage, or medication of the day.",
+        "section": "information_for_patients",
+        "set_id": "14e931fd-2c5f-4d90-b7db-5980706f4a56",
+        "effective_time": "20260312",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=14e931fd-2c5f-4d90-b7db-5980706f4a56"
+      }
+    },
+    {
+      "id": "phenelzine-tyramine",
+      "drug": "phenelzine",
+      "kind": "food",
+      "severity": "alert",
+      "foods": [
+        "aged cheese",
+        "cheddar",
+        "blue cheese",
+        "salami",
+        "pepperoni",
+        "soy sauce",
+        "sauerkraut",
+        "tap beer",
+        "red wine",
+        "cured meat",
+        "smoked fish"
+      ],
+      "say": "Your phenelzine label lists foods high in tyramine, like aged cheese.",
+      "question": "Which foods do I need to avoid with my phenelzine?",
+      "rxcui": "8123",
+      "label": {
+        "quote": "Meat and Fish Pickled herring Liver Dry sausage (including Genoa salami, hard salami, pepperoni, and Lebanon bologna) Vegetables Broad bean pods (fava bean pods) Sauerkraut Dairy Products Cheese (cottage cheese and cream cheese are allowed) Yogurt Beverages Beer and wine Alcohol-free and reduced-alcohol beer and wine products Miscellaneous Yeast extract (including brewer's yeast in large quantities) Meat extract Excessive amounts of chocolate and caffeine Also, any spoiled or improperly refrigerated, handled, or stored protein-rich foods such as meats, fish, and dairy products, including foods that may have undergone protein changes by aging, pickling, fermentation, or smoking to improve flavor should be avoided.",
+        "section": "warnings",
+        "set_id": "513a41d0-37d4-4355-8a6d-a2c643bce6fa",
+        "effective_time": "20261105",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=513a41d0-37d4-4355-8a6d-a2c643bce6fa"
+      }
+    },
+    {
+      "id": "metformin-alcohol",
+      "drug": "metformin",
+      "kind": "food",
+      "severity": "note",
+      "foods": [
+        "wine",
+        "beer",
+        "whiskey",
+        "vodka",
+        "alcohol",
+        "cocktail",
+        "sherry",
+        "brandy"
+      ],
+      "say": "Your metformin label mentions alcohol.",
+      "question": "How much alcohol is OK with my metformin?",
+      "rxcui": "6809",
+      "label": {
+        "quote": "Counsel patients against excessive alcohol intake and inform patients about importance of regular testing of renal function while receiving metformin hydrochloride tablets.",
+        "section": "information_for_patients",
+        "set_id": "011de1a5-1ac0-4831-9e8d-26ec79ba2205",
+        "effective_time": "20240821",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=011de1a5-1ac0-4831-9e8d-26ec79ba2205"
+      }
+    },
+    {
+      "id": "glipizide-low-intake",
+      "drug": "glipizide",
+      "kind": "intake",
+      "pattern": "low_food",
+      "severity": "alert",
+      "say": "Your glipizide label says low blood sugar is more likely when you do not eat enough.",
+      "question": "What should I do with my glipizide on days I barely eat?",
+      "rxcui": "4821",
+      "label": {
+        "quote": "Hypoglycemia is also more likely to occur when caloric intake is deficient, after severe or prolonged exercise, or when alcohol is ingested.",
+        "section": "warnings_and_cautions",
+        "set_id": "03151cb5-d32b-4484-8f2a-8c5d24c7f6f1",
+        "effective_time": "20260805",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=03151cb5-d32b-4484-8f2a-8c5d24c7f6f1"
+      }
+    },
+    {
+      "id": "glimepiride-low-intake",
+      "drug": "glimepiride",
+      "kind": "intake",
+      "pattern": "low_food",
+      "severity": "alert",
+      "say": "Your glimepiride label says low blood sugar is more likely when you do not eat enough.",
+      "question": "What should I do with my glimepiride on days I barely eat?",
+      "rxcui": "25789",
+      "label": {
+        "quote": "Hypoglycemia is also more likely to occur when caloric intake is deficient, after severe or prolonged exercise, or when alcohol is ingested.",
+        "section": "warnings_and_cautions",
+        "set_id": "0003458f-352a-46fa-9d99-230daa76ae29",
+        "effective_time": "20241113",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=0003458f-352a-46fa-9d99-230daa76ae29"
+      }
+    },
+    {
+      "id": "glyburide-low-intake",
+      "drug": "glyburide",
+      "kind": "intake",
+      "pattern": "low_food",
+      "severity": "alert",
+      "say": "Your glyburide label says low blood sugar is more likely when you do not eat enough.",
+      "question": "What should I do with my glyburide on days I barely eat?",
+      "rxcui": "4815",
+      "label": {
+        "quote": "Hypoglycemia is more likely to occur when caloric intake is deficient, after severe or prolonged exercise, when alcohol is ingested, or when more than one glucose lowering drug is used.",
+        "section": "precautions",
+        "set_id": "21786ac0-da3c-16cb-e063-6394a90a4596",
+        "effective_time": "20240906",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=21786ac0-da3c-16cb-e063-6394a90a4596"
+      }
+    },
+    {
+      "id": "furosemide-low-fluids",
+      "drug": "furosemide",
+      "kind": "intake",
+      "pattern": "low_fluids",
+      "severity": "note",
+      "say": "Your furosemide label mentions dehydration and fluid loss.",
+      "question": "How much should I be drinking each day with my furosemide?",
+      "rxcui": "4603",
+      "label": {
+        "quote": "Patients receiving furosemide should be advised that they may experience symptoms from excessive fluid and/or electrolyte losses.",
+        "section": "information_for_patients",
+        "set_id": "01a5f094-b473-4e46-9e61-69d5ec6dd766",
+        "effective_time": "20230301",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=01a5f094-b473-4e46-9e61-69d5ec6dd766"
+      }
+    },
+    {
+      "id": "hydrochlorothiazide-low-fluids",
+      "drug": "hydrochlorothiazide",
+      "kind": "intake",
+      "pattern": "low_fluids",
+      "severity": "note",
+      "say": "Your hydrochlorothiazide label mentions fluid and electrolyte balance.",
+      "question": "How much should I be drinking each day with my water pill?",
+      "rxcui": "5487",
+      "label": {
+        "quote": "Inform patients that dehydration from inadequate fluid intake, excessive perspiration, vomiting, or diarrhea may lead to an excessive fall in blood pressure.",
+        "section": "information_for_patients",
+        "set_id": "017bc6a3-5b3d-2381-e063-6394a90abece",
+        "effective_time": "20260119",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=017bc6a3-5b3d-2381-e063-6394a90abece"
+      }
+    },
+    {
+      "id": "lithium-low-fluids",
+      "drug": "lithium",
+      "kind": "intake",
+      "pattern": "low_fluids",
+      "severity": "alert",
+      "say": "Your lithium label talks about keeping fluids and salt steady.",
+      "question": "I have not been drinking or eating much. Is my lithium level OK?",
+      "rxcui": "6448",
+      "label": {
+        "quote": "Salt supplements and additional fluids may be required if excessive losses occur.",
+        "section": "information_for_patients",
+        "set_id": "01c4facd-ed79-4078-ba33-2044de372d0f",
+        "effective_time": "20260427",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=01c4facd-ed79-4078-ba33-2044de372d0f"
+      }
+    }
+  ]
+}
