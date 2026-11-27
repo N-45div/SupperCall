@@ -12,11 +12,18 @@ import { checkFoods, ruleCount } from './rules.js';
 import { processCall } from './pipeline.js';
 import { tick } from './schedule.js';
 import { push, alertFor } from './notify.js';
+import { syncBox } from './intake.js';
+import { boxFolders } from './box.js';
+import { weeklyReportHook, weekOf } from './report.js';
+import { localNow } from './schedule.js';
 
 const startedAt = new Date();
 
-// Box sync and the weekly report register here; each runs on every tick.
-export const tickHooks = {};
+// Run on every tick, before deciding whether to call.
+export const tickHooks = {
+  box: async () => (boxFolders() && await connected('box') ? syncBox() : null),
+  report: weeklyReportHook,
+};
 
 // ---------------------------------------------------------------- helpers
 const readBody = (req) => new Promise((resolve, reject) => {
@@ -151,12 +158,23 @@ function callCard(c) {
 
 // The status page shows health information, so it needs the private key that
 // setup-agent prints (…/?k=<status_key>). Without it: a bare "I'm awake".
-async function statusPage(req, res) {
+const PRIVATE = '<!doctype html><meta charset="utf-8"><title>Supper Call</title><p>Supper Call is awake. This page is private.</p>';
+const keyOk = (req) => {
   const key = runtime.get().status_key;
-  const given = new URL(req.url, 'http://x').searchParams.get('k') || '';
-  if (!key || !safeEqual(given, key)) {
-    return send(res, 401, '<!doctype html><meta charset="utf-8"><title>Supper Call</title><p>Supper Call is awake. This page is private.</p>', 'text/html; charset=utf-8');
-  }
+  return Boolean(key) && safeEqual(new URL(req.url, 'http://x').searchParams.get('k') || '', key);
+};
+
+// This week's report as plain text (the same Markdown that goes to Box).
+function reportPage(req, res) {
+  if (!keyOk(req)) return send(res, 401, PRIVATE, 'text/html; charset=utf-8');
+  const p = profile();
+  const monday = weekOf(localNow(new Date(), p.timezone || 'UTC').date)[0];
+  const saved = readJson(`reports/${monday}.json`);
+  send(res, 200, saved?.markdown || 'No report yet this week. It is written on Sunday evening.', 'text/plain; charset=utf-8');
+}
+
+async function statusPage(req, res) {
+  if (!keyOk(req)) return send(res, 401, PRIVATE, 'text/html; charset=utf-8');
   const p = profile();
   const s = readJson('schedule.json', {});
   const conns = await connectorStatus(PROVIDERS).catch(() => ({}));
@@ -174,13 +192,14 @@ blockquote.alert{border-color:#c33;background:#fdecec}.red{color:#c33}
 <h1>Supper Call</h1>
 <small>Awake since ${esc(startedAt.toISOString())} · ${IS_SPRITE ? 'running on a Fly.io Sprite' : 'running locally'} · ${ruleCount} FDA label rules loaded</small>
 <p>Calling ${esc(p.elder_name)} daily at ${esc(p.call_time)} (${esc(p.timezone)})${p.paused ? ' · <b>paused</b>' : ''}${p.phone ? '' : ' · <b>no phone number yet</b>'}. Approved medicines: ${esc(meds)}.
-${s.last_action ? `<br>Last tick ${esc(s.last_tick)}: ${esc(s.last_action)}.` : ''}</p>
+${s.last_action ? `<br>Last tick ${esc(s.last_tick)}: ${esc(s.last_action)}.` : ''} <a href="/report?k=${esc(runtime.get().status_key)}">This week's report</a></p>
 <p class="conns">Connectors: ${PROVIDERS.map((x) => `<span class="${conns[x] ? '' : 'off'}">${esc(x)}</span>`).join('')}</p>
 ${rows}`, 'text/html; charset=utf-8');
 }
 
 const routes = {
   'GET /': statusPage,
+  'GET /report': reportPage,
   'GET /healthz': (req, res) => send(res, 200, { ok: true, awake_since: startedAt.toISOString(), sprite: IS_SPRITE }),
   'POST /tools/check-foods': checkFoodsTool,
   'POST /tools/red-flag': redFlagTool,
