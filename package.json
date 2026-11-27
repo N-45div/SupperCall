@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test",
+    "test": "node --test test/*.test.mjs",
     "rules": "node scripts/build-rules.mjs",
     "setup-agent": "node scripts/setup-agent.mjs",
     "call": "node scripts/call.mjs",
