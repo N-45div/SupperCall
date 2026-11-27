@@ -1,0 +1,93 @@
+// After every call: transcript → Ollama extraction → FDA label rules →
+// TypeSafe gate → Pushover. Each step that can't run (connector not added,
+// provider down) falls back and says so on the call record; nothing is lost.
+import { api, connected } from './lib/connectors.js';
+import { profile, readJson, saveCall, logEvent } from './lib/store.js';
+import { recordFinishedCall, isMissed } from './calls.js';
+import { extractIntake, mergeFacts, transcriptText } from './extract.js';
+import { checkFoods, checkIntake } from './rules.js';
+import { askJev, decide, jevState } from './gate.js';
+import { push, alertFor } from './notify.js';
+import { TEXT_MODEL } from './ollama.js';
+
+const timed = async (fn) => { const t = Date.now(); const value = await fn(); return [value, Date.now() - t]; };
+const dedupe = (list) => [...new Map(list.map((f) => [f.rule_id, f])).values()];
+
+const inFlight = new Map();
+
+// Idempotent: webhook retries, the polling fallback and the hourly tick may all
+// hand us the same call, and the family must only be pinged once.
+export function processCall(d, extra = {}) {
+  const id = d.conversation_id;
+  const done = readJson(`calls/${id}.json`);
+  if (done?.processed_at) return Promise.resolve(done);
+  if (!inFlight.has(id)) inFlight.set(id, run(d, extra).finally(() => inFlight.delete(id)));
+  return inFlight.get(id);
+}
+
+async function run(d, extra) {
+  const p = profile();
+  let call = recordFinishedCall(d, extra);
+  const id = call.conversation_id;
+  if (isMissed(call)) {
+    logEvent('call.missed', { conversation_id: id, duration_secs: call.duration_secs });
+    return saveCall(id, { outcome: 'missed', processed_at: new Date().toISOString() });
+  }
+  const steps = {};
+
+  // 1. Extraction: Ollama reads the transcript; ElevenLabs' fields are the fallback.
+  let facts = call.facts;
+  if (await connected('ollama')) {
+    try {
+      const [x, ms] = await timed(() => extractIntake(call.transcript, { elderName: p.elder_name, meds: p.meds }));
+      facts = mergeFacts(call.facts, x);
+      steps.extract = { by: 'ollama', model: TEXT_MODEL, ms };
+    } catch (err) {
+      steps.extract = { by: 'elevenlabs', error: err.message.slice(0, 200) };
+    }
+  } else steps.extract = { by: 'elevenlabs', note: 'Ollama connector not added' };
+
+  // 2. Rules: deterministic, every fact quoted from her own labels.
+  const findings = dedupe([
+    ...(call.live_matches || []),
+    ...checkFoods(facts.foods_mentioned || '', p.meds),
+    ...checkIntake(facts, p.meds),
+  ]);
+
+  // 3. Gate: TypeSafe Jev judges what the rules can't see.
+  let jev = null;
+  if (await connected('typesafe')) {
+    try {
+      const state = jevState({ elderName: p.elder_name, transcript: transcriptText(call.transcript, p.elder_name), facts, findings });
+      const [r, ms] = await timed(() => askJev(state));
+      jev = r;
+      steps.gate = { by: 'typesafe', model: r.model, ms };
+    } catch (err) {
+      steps.gate = { by: 'fallback', error: err.message.slice(0, 200) };
+    }
+  } else steps.gate = { by: 'fallback', note: 'TypeSafe connector not added' };
+  const decision = decide({ facts, findings, redFlag: Boolean(call.red_flag), jev });
+
+  // 4. Tell the family, unless it can wait for the weekly report.
+  let alert = null;
+  if (decision.level === 'emergency' && call.red_flag_alert?.sent) alert = { ...call.red_flag_alert, note: 'sent during the call' };
+  else if (decision.level !== 'weekly') alert = await push({ level: decision.level, ...alertFor({ ...call, facts, findings }, decision, p) });
+  steps.notify = alert ? { by: alert.sent ? 'pushover' : 'none', ...(alert.reason ? { note: alert.reason } : {}) } : { by: 'none', note: 'weekly report' };
+
+  call = saveCall(id, { outcome: 'completed', facts, findings, jev, decision, alert, steps, processed_at: new Date().toISOString() });
+  logEvent('call.processed', { conversation_id: id, level: decision.level, by: decision.by, alerted: Boolean(alert?.sent), findings: findings.map((f) => f.rule_id) });
+  return call;
+}
+
+// For calls whose webhook never arrived: ask ElevenLabs directly.
+// Returns the processed call, or null while the call is still going.
+export async function refreshCall(conversationId) {
+  const existing = readJson(`calls/${conversationId}.json`);
+  if (existing?.processed_at) return existing;
+  const c = await api('elevenlabs', `/v1/convai/conversations/${conversationId}`);
+  if (c.status === 'failed') {
+    return saveCall(conversationId, { status: 'failed', outcome: 'missed', failure_reason: c.metadata?.termination_reason || 'failed', processed_at: new Date().toISOString() });
+  }
+  if (c.status !== 'done') return null;
+  return processCall({ ...c, conversation_id: conversationId }, { via: 'poll' });
+}
