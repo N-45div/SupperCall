@@ -12,3 +12,9 @@ data/tmp/
 
 # Private planning notes (never commit)
 internal/
+
+# Runtime state on the Sprite (private health info, ids, tokens)
+data/runtime.json
+data/profile.json
+data/calls/
+data/events.log
