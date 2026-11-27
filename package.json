@@ -1,0 +1,18 @@
+{
+  "name": "supper-call",
+  "version": "0.1.0",
+  "description": "A nightly phone call that checks what Grandma ate against her own pill bottles, and tells the family only when it matters. Runs on a Fly.io Sprite.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "rules": "node scripts/build-rules.mjs",
+    "demo": "node scripts/demo.mjs",
+    "test": "node --test test/"
+  },
+  "license": "MIT"
+}

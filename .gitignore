@@ -1,0 +1,11 @@
+node_modules/
+.env
+.env.*
+!.env.example
+data/state.json
+data/state.*.json
+data/inbox/
+data/tmp/
+*.log
+.DS_Store
+.claude/settings.local.json
