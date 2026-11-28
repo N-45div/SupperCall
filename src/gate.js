@@ -13,7 +13,10 @@ export const QUESTIONS = {
   tell_family_tonight: {
     type: 'noul',
     instructions: 'This is an evening check-in call with an older adult who lives alone. Should her family be told about this call tonight, rather than in the weekly summary?',
-    criteria: 'Yes if she sounded unwell, confused or distressed, ate or drank much less than usual, missed or was unsure about her medicines, or said something worrying. No for an ordinary day.',
+    criteria: {
+      true: 'She sounded unwell, confused or distressed, ate or drank much less than usual, missed or was unsure about her medicines, or said something worrying.',
+      false: 'An ordinary day: she ate and drank about as usual, took her medicines, and nothing she said was worrying.',
+    },
   },
   sounded_unwell: { type: 'noul', instructions: 'Did she sound unwell, confused, or distressed at any point in the call?' },
   low_intake: { type: 'noul', instructions: 'Did she eat or drink noticeably less than a normal day?' },

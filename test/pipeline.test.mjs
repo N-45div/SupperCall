@@ -17,7 +17,7 @@ Object.assign(process.env, { OLLAMA_API_KEY: 'test', TYPESAFE_API_KEY: 'test', P
 
 const net = stubFetch();
 const { parseJsonReply } = await import('../src/ollama.js');
-const { decide } = await import('../src/gate.js');
+const { decide, QUESTIONS } = await import('../src/gate.js');
 const { processCall } = await import('../src/pipeline.js');
 const { tick, localNow } = await import('../src/schedule.js');
 const { readJson, saveCall, writeJson } = await import('../src/lib/store.js');
@@ -78,6 +78,19 @@ test('the gate: hard rules win, Jev decides the soft cases', () => {
   assert.equal(decide({ jev: jev(0.1, 0.2) }).level, 'weekly');
   assert.equal(decide({ facts: { appetite: 'poor' } }).level, 'review', 'no Jev: soft signals get a human read');
   assert.equal(decide({}).level, 'weekly');
+});
+
+// Shapes from TypeSafe's OpenAPI schema (a string criteria on a yes/no
+// question is rejected with HTTP 422).
+test('Jev questions match the TypeSafe schema', () => {
+  for (const [id, q] of Object.entries(QUESTIONS)) {
+    assert.ok(typeof q.instructions === 'string' && q.instructions, `${id} needs instructions`);
+    if (q.type === 'noul' && q.criteria !== undefined) {
+      assert.deepEqual(Object.keys(q.criteria).sort(), ['false', 'true'], `${id}: noul criteria is {true, false}`);
+    }
+    if (q.type === 'score') assert.ok(Array.isArray(q.criteria) && q.criteria.length <= 10, `${id}: score criteria is a list`);
+    if (q.type === 'choice') assert.ok(q.criteria && !Array.isArray(q.criteria) && typeof q.criteria === 'object', `${id}: choice criteria is a map`);
+  }
 });
 
 test('a call goes through Ollama, the label rules, Jev and Pushover once', async () => {
