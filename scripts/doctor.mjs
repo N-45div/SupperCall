@@ -26,7 +26,15 @@ const CHECKS = {
     return `signed in; Supper Call folders ${rt.box?.folders ? 'set up' : 'not set up yet (node scripts/box.mjs setup)'}`;
   },
   pinecone: async () => `${(await api('pinecone', '/indexes', { headers: { 'X-Pinecone-Api-Version': '2026-07' } })).indexes?.length ?? 0} index(es)`,
-  apify: async () => `user ${(await api('apify', '/v2/users/me')).data?.username}`,
+  // The Apify connector only forwards Actor runs and datasets, so ask for a run
+  // that can't exist: Apify's own "not found" proves the key and route work.
+  apify: async () => {
+    try { await api('apify', '/v2/actor-runs/supper-call-doctor'); } catch (err) {
+      if (err.status === 404 && /record-not-found/.test(err.message)) return 'reachable (Actor runs and datasets)';
+      throw err;
+    }
+    return 'reachable';
+  },
 };
 
 for (const [provider, check] of Object.entries(CHECKS)) {
