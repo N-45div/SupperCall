@@ -1,11 +1,13 @@
-// Create (or update) the scheduled Fly Machine that wakes the Sprite.
+// Create (or update) the tiny Fly Machine that wakes the Sprite.
 //
 //   npm run schedule                 uses FLY_API_TOKEN from .env and the org in .sprite
 //   options: --org <slug> --region iad --app <name>
 //
-// Fly schedules can't run at a clock time ("hourly" counts from when the
-// Machine was created), so the Machine just pings POST /tick three times an
-// hour and the Sprite decides whether a call is due in her timezone.
+// The Machine pings POST /tick every 20 minutes and the Sprite decides whether
+// a call is due in her timezone, so the Sprite sleeps the rest of the time.
+// Not a Fly "scheduled" Machine: those can't run at a clock time and flyd stops
+// them after 5 minutes, which is too coarse for "retry in 20 minutes".
+// A 256 MB shared-cpu Machine running curl costs about $2 a month.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import crypto from 'node:crypto';
@@ -51,21 +53,25 @@ if (!(await fly('GET', `/apps/${appName}`))) {
 }
 runtime.set({ tick_app: appName });
 
-const LOOP = 'for i in 1 2 3; do curl -sS -m 120 -X POST -H "X-Tick-Token: $TICK_TOKEN" "$TICK_URL"; echo; '
-  + 'if [ "$i" -lt 3 ]; then sleep 1200; fi; done';
+const LOOP = 'while true; do curl -sS -m 120 -X POST -H "X-Tick-Token: $TICK_TOKEN" "$TICK_URL"; echo; sleep 1200; done';
 const config = {
   image: 'curlimages/curl:8.11.1',
   env: { TICK_URL: tick.url, TICK_TOKEN: tick.token },
   init: { exec: ['/bin/sh', '-c', LOOP] },
-  schedule: 'hourly',
   auto_destroy: false,
-  restart: { policy: 'no' },
+  restart: { policy: 'always' },
   guest: { cpu_kind: 'shared', cpus: 1, memory_mb: 256 },
 };
 
-const existing = (await fly('GET', `/apps/${appName}/machines`) || []).find((m) => m.name === 'tick');
+let existing = (await fly('GET', `/apps/${appName}/machines`) || []).find((m) => m.name === 'tick');
+if (existing?.config?.schedule) {
+  // An old scheduled Machine can't be turned into an always-on one in place.
+  await fly('DELETE', `/apps/${appName}/machines/${existing.id}?force=true`);
+  console.log(`• removed the old scheduled Machine ${existing.id}`);
+  existing = null;
+}
 const machine = existing
   ? await fly('POST', `/apps/${appName}/machines/${existing.id}`, { config })
   : await fly('POST', `/apps/${appName}/machines`, { name: 'tick', region: args.region || 'iad', config });
-console.log(`• ${existing ? 'updated' : 'created'} scheduled Machine ${machine.id} (${machine.state}) in ${machine.region}`);
-console.log(`✓ The Sprite will be woken three times an hour at ${new URL(tick.url).host}/tick`);
+console.log(`• ${existing ? 'updated' : 'created'} tick Machine ${machine.id} (${machine.state}) in ${machine.region}`);
+console.log(`✓ The Sprite will be woken every 20 minutes at ${new URL(tick.url).host}/tick`);

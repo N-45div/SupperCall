@@ -15,7 +15,7 @@ const dedupe = (list) => [...new Map(list.map((f) => [f.rule_id, f])).values()];
 
 const inFlight = new Map();
 
-// Idempotent: webhook retries, the polling fallback and the hourly tick may all
+// Idempotent: webhook retries, the polling fallback and the tick may all
 // hand us the same call, and the family must only be pinged once.
 export function processCall(d, extra = {}) {
   const id = d.conversation_id;

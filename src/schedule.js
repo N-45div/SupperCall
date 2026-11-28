@@ -1,8 +1,8 @@
-// The hourly tick. A scheduled Fly Machine pings POST /tick, which wakes the
-// sleeping Sprite; this decides whether a call is due, retries a missed call
-// once, and tells the family if nobody answered twice. Fly's schedules have no
-// clock time ("hourly" counts from when the Machine was created), so the
-// Sprite keeps the clock: it compares local time in her timezone with call_time.
+// The tick. A tiny Fly Machine pings POST /tick every 20 minutes, which wakes
+// the sleeping Sprite; this decides whether a call is due, retries a missed call
+// once, and tells the family if nobody answered twice. The Machine has no idea
+// of her timezone, so the Sprite keeps the clock: it compares local time in her
+// timezone with call_time.
 import { profile, readJson, writeJson, logEvent } from './lib/store.js';
 import { placeCall } from './calls.js';
 import { refreshCall } from './pipeline.js';
