@@ -13,7 +13,7 @@ const BOTTLE_PROMPT = `This is a photo of a prescription or pharmacy medicine la
 Read only what is printed. Do not guess. Do not copy the patient's name, address or prescription number.
 Reply with one JSON object:
 { "is_medicine_label": true or false,
-  "drug_name": "the medicine name as printed, e.g. Simvastatin or Zocor", or null,
+  "drug_name": "the one main medicine name as printed, without strength or form, e.g. Lisinopril", or null,
   "strength": "e.g. 20 mg", or null,
   "directions": "the directions as printed, e.g. Take 1 tablet by mouth every evening", or null,
   "legible": true or false }`;
