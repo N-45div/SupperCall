@@ -14,7 +14,7 @@ import { connected } from './lib/connectors.js';
 import { profile, readJson, writeJson, listCalls, logEvent } from './lib/store.js';
 import { chatJson, ollamaTarget, describeTarget } from './ollama.js';
 import { askJev, pct } from './gate.js';
-import { findMeals } from './places.js';
+import { findMeals, ratingText, bestRated } from './places.js';
 import { callFamily } from './family.js';
 import { push, statusLink } from './notify.js';
 import { saveNotes, notesFromFridge } from './memory.js';
@@ -160,11 +160,12 @@ export function fridgeNotes(check, calls, p = profile()) {
     `Fridge photo taken ${check.at.slice(0, 10)}. Seen: ${r.items.join(', ') || 'nothing'}. It looks ${r.fullness}. Fresh food: ${r.fresh_food ? 'yes' : 'no'}.`,
     ...calls.map((c) => `Her evening call on ${callLine(c)}`),
     `Why the fridge is calling: ${check.decision.reasons.join('; ')}.`,
-    ...places.map((x) => `Place near ${p.elder_name}: ${x.name}${x.kind ? ` (${x.kind})` : ''}, ${x.address}${x.phone ? `, phone ${x.phone}` : ''}${x.hours.length ? `. Hours: ${x.hours.join('; ')}` : ''}.`),
+    ...places.map((x) => `Place near ${p.elder_name}: ${x.name}${x.kind ? ` (${x.kind})` : ''}, ${x.address}${x.phone ? `, phone ${x.phone}` : ''}${ratingText(x) ? `, ${ratingText(x)}` : ''}${x.hours.length ? `. Hours: ${x.hours.join('; ')}` : ''}.`),
+    bestRated(places) && `Best rated on Google of these: ${bestRated(places).name}, ${ratingText(bestRated(places))}. Ratings are other people's reviews, not a check of the meals.`,
     places.length
       ? `These come from a Google Maps search for "senior lunch program" and "food bank" near ${check.places.area}. Whether a meal is free, and who can go, is up to each place: call them to check.`
       : 'No places near her were found this time.',
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 }
 
 // The Pushover note.

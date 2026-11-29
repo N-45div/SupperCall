@@ -35,7 +35,20 @@ export function toPlace(i) {
     maps_url: i.url || '',
     hours: (i.openingHours || []).map((h) => `${h.day} ${h.hours}`),
     found_by: i.searchString || '',
+    rating: typeof i.totalScore === 'number' && i.totalScore > 0 ? i.totalScore : null,
+    reviews: Number(i.reviewsCount) || 0,
   };
+}
+
+// "rated 4.6 out of 5 from 212 Google reviews", or '' when Google has no stars.
+export const ratingText = (x) => (x.rating
+  ? `rated ${x.rating.toFixed(1)} out of 5 from ${x.reviews} Google review${x.reviews === 1 ? '' : 's'}`
+  : '');
+
+// The best-rated place, counting only ratings with a few reviews behind them.
+export function bestRated(places, minReviews = 5) {
+  return places.filter((x) => x.rating && x.reviews >= minReviews)
+    .sort((a, b) => b.rating - a.rating || b.reviews - a.reviews)[0] || null;
 }
 
 // Lunch programs first, then food banks; open places only, no repeats.

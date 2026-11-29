@@ -182,7 +182,7 @@ function meter(fullness) {
 function placeCard(x) {
   const tel = x.phone.replace(/[^\d+]/g, '');
   return `<div class="place">
-    <div class="grow"><b>${esc(x.name)}</b> ${x.kind ? chip(x.kind) : ''}
+    <div class="grow"><b>${esc(x.name)}</b> ${x.kind ? chip(x.kind) : ''}${x.rating ? ` <span class="stars" title="Google Maps rating">★ ${x.rating.toFixed(1)} <span class="muted">(${x.reviews})</span></span>` : ''}
       <div class="small muted">${icon('pin', 13)} ${esc(x.address)}</div>
       ${x.hours.length ? `<div class="small muted">${icon('clock', 13)} ${esc(x.hours.slice(0, 2).join(' · '))}${x.hours.length > 2 ? ' …' : ''}</div>` : ''}</div>
     <div class="place-actions">${tel ? `<a class="btn small" href="tel:${esc(tel)}">${icon('phone', 14)} Call</a>` : ''}${x.website ? `<a class="btn small ghost" href="${esc(x.website)}" target="_blank" rel="noopener">Website</a>` : ''}</div>
@@ -346,6 +346,7 @@ input:focus{outline:2px solid var(--accent);outline-offset:1px}
 .meter{display:flex;gap:3px}.meter i{width:16px;height:10px;border-radius:3px;background:var(--line)}
 .meter.bad i.on{background:var(--bad)}.meter.warn i.on{background:var(--warn)}.meter.ok i.on{background:var(--ok)}
 .places{display:grid;gap:8px}
+.stars{font-size:13px;font-weight:600;color:#b7791f;white-space:nowrap}
 .place{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
 .place-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .stepper{list-style:none;display:flex;gap:6px;padding:0;margin:14px 0 4px;counter-reset:s}

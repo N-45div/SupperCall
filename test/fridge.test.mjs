@@ -36,7 +36,7 @@ const jevSays = (tell) => ({ model: 'jev-1.14.0', answers: { tell_family: { noul
 // What Apify's Google Maps search really returns (trimmed), with a closed place and a repeat.
 const PLACES = [
   { title: 'Alameda County Community Food Bank', categoryName: 'Food bank', address: '7900 Edgewater Dr, Oakland, CA 94621', phone: '(510) 635-3663', website: 'http://www.accfb.org/', searchString: 'food bank', openingHours: [{ day: 'Monday', hours: '8:30 AM to 5 PM' }] },
-  { title: 'East Oakland Senior Center', categoryName: 'Senior citizen center', address: '9255 Edes Ave, Oakland, CA 94603', phone: '(510) 615-5731', searchString: 'senior lunch program', openingHours: [{ day: 'Monday', hours: '9 AM to 5 PM' }] },
+  { title: 'East Oakland Senior Center', categoryName: 'Senior citizen center', address: '9255 Edes Ave, Oakland, CA 94603', phone: '(510) 615-5731', searchString: 'senior lunch program', totalScore: 4.6, reviewsCount: 41, openingHours: [{ day: 'Monday', hours: '9 AM to 5 PM' }] },
   { title: 'Closed Kitchen', categoryName: 'Food bank', address: '1 Main St', searchString: 'food bank', permanentlyClosed: true },
   { title: 'East Oakland Senior Center', categoryName: 'Senior citizen center', address: '9255 Edes Ave, Oakland, CA 94603', searchString: 'food bank' },
 ];
@@ -98,6 +98,8 @@ test('a bare fridge: Ollama reads it, Jev says tell, Apify finds places, a push 
   assert.match(said.message, /1 more place, with phone numbers, on the Supper Call page/);
   assert.match(said.call_notes, /phone \(510\) 615-5731/);
   assert.match(said.call_notes, /call them to check/);
+  assert.match(said.call_notes, /East Oakland Senior Center .*9255 Edes Ave.*rated 4\.6 out of 5 from 41 Google reviews/);
+  assert.match(said.call_notes, /Best rated on Google of these: East Oakland Senior Center/);
 
   assert.equal(check.decision.level, 'tell');
   assert.equal(check.steps.notify.by, 'pushover + fridge call');
@@ -107,6 +109,7 @@ test('a bare fridge: Ollama reads it, Jev says tell, Apify finds places, a push 
   assert.match(page, /Maya was told by Pushover and a call from her fridge\./);
   assert.match(page, /East Oakland Senior Center/);
   assert.match(page, /tel:5106155731/);
+  assert.match(page, /★ 4\.6 <span class="muted">\(41\)/);
   const img = await fetch(`${base}/fridge/photo?k=${KEY}&id=${check.id}`);
   assert.equal(img.headers.get('content-type'), 'image/jpeg');
   assert.equal(Buffer.from(await img.arrayBuffer()).toString(), 'fridge-jpeg');
