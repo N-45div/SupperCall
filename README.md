@@ -32,7 +32,7 @@ When Maya picks up, the **family line** (a second voice agent) tells her what ha
 
 <img src="docs/fridge.png" alt="A fridge check: nearly empty, TypeSafe says tell the family, three places near her from Apify" width="560">
 
-<sub>Built from a real run: the photo was read on the Sprite, the scores are TypeSafe's, and the places come from a real Apify search near Oakland. The fridge's call to Maya is shown as it will appear; it hasn't rung a real phone yet (see Status). Photo: "Leaving It (Almost) Empty" by cogdogblog, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Leaving_It_(Almost)_Empty_(5862493580).jpg).</sub>
+<sub>Built from a real run: the photo was read on the Sprite, the scores are TypeSafe's, and the places come from a real Apify search near Oakland. The fridge's call to Maya is shown as text here; it has since rung a real phone (see Status). Photo: "Leaving It (Almost) Empty" by cogdogblog, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Leaving_It_(Almost)_Empty_(5862493580).jpg).</sub>
 
 ## Why
 
@@ -207,10 +207,12 @@ npm test     # 40 tests; every API is stubbed and .env isn't loaded, so nothing 
 npm start    # run locally on :8080 (uses the keys in .env directly)
 ```
 
-## Status (Nov 29)
+## Status (Nov 30)
 
-- **Verified live on the Sprite:**
-  - a real evening call to a phone (144 s): mid-call food checks, the **signed webhook**, extraction by the model on the Sprite (8 s), TypeSafe, a Pushover note, and memory notes saved;
+- **Verified live on the Sprite, with real phone calls:**
+  - an ordinary evening call (144 s): mid-call food checks, the **signed webhook**, extraction by the model on the Sprite (8 s), TypeSafe, and memory notes saved;
+  - a grapefruit call (139 s): the agent caught her simvastatin warning mid-call, the label rule made it an alert, a Pushover note went out, and the **family line phoned** (104 s), read both labels word for word and answered a follow-up question from the notes;
+  - the **talking fridge phoning** (137 s) after a photo: it named the nearest senior center, listed the other places, and declined to give diet advice;
   - every connector, through `doctor`;
   - TypeSafe answers on calls and fridges;
   - an Apify search near Oakland (4 real places, 27–42 s, $0.02–0.03);
@@ -220,7 +222,7 @@ npm start    # run locally on :8080 (uses the keys in .env directly)
   - a real fridge photo end to end (read → TypeSafe 89% → Apify → Pushover);
   - Pinecone memory through the connector: notes saved in about 1 s; "her leg is sore" recalls the knee note, "Joan" recalls Joan, and "her grandson" (never mentioned) recalls nothing.
 - **Not yet verified:**
-  - the family line and the fridge ringing a real phone (the first real call was an ordinary day, so nobody was phoned).
+  - the nightly call started by the Fly Machine's tick at her call time (the real calls so far were placed with `scripts/call.mjs`).
 - **Limits:**
   - the rules cover 20 US medicines, and are not a full interaction checker;
   - the small model on the Sprite can miss soft signals ("lonely"), which TypeSafe still reads in the full transcript;
