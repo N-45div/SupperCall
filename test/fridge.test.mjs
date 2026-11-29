@@ -103,7 +103,8 @@ test('a bare fridge: Ollama reads it, Jev says tell, Apify finds places, a push 
   assert.equal(check.steps.notify.by, 'pushover + fridge call');
 
   const page = await (await fetch(`${base}/?k=${KEY}`)).text();
-  assert.match(page, /Her fridge phoned the family/);
+  assert.match(page, /Running low on food/);
+  assert.match(page, /Maya was told by Pushover and a call from her fridge\./);
   assert.match(page, /East Oakland Senior Center/);
   assert.match(page, /tel:5106155731/);
   const img = await fetch(`${base}/fridge/photo?k=${KEY}&id=${check.id}`);

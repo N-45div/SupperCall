@@ -78,7 +78,8 @@ test('the family page adds, approves and removes medicines', async () => {
   let page = await (await fetch(`${base}/?k=${KEY}`)).text();
   assert.match(page, /Needs your OK/);
   assert.match(page, /entered as “Zocor”/);
-  assert.match(page, /<summary>grapefruit/, 'shows what her label says to watch for');
+  assert.match(page, /<span class="chip">grapefruit, grapefruit juice<\/span>/, 'shows what her label says to watch for');
+  assert.match(page, /What her label says/);
   assert.match(page, /value="approve">Approve/);
 
   res = await post(`/meds?k=${KEY}`, 'action=approve&name=simvastatin');
@@ -89,6 +90,26 @@ test('the family page adds, approves and removes medicines', async () => {
 
   await post(`/meds?k=${KEY}`, 'action=remove&name=simvastatin');
   assert.equal(med('simvastatin'), undefined);
+});
+
+test('settings: the family enters the phone numbers, call time and her area', async () => {
+  const save = (body) => post(`/settings?k=${KEY}`, body);
+  assert.equal((await post('/settings', 'phone=%2B15550001234&call_time=17%3A30')).status, 401, 'needs the private key');
+
+  let res = await save('phone=%2B1+(555)+000-1234&family_phone=%2B919876543210&call_time=18%3A15&home_area=Oakland%2C+CA');
+  assert.equal(res.status, 303);
+  assert.match(decodeURIComponent(res.headers.get('location')), /Settings saved\.#settings$/);
+  const p = profile();
+  assert.deepEqual([p.phone, p.family_phone, p.call_time, p.home_area], ['+15550001234', '+919876543210', '18:15', 'Oakland, CA']);
+  assert.equal(p.meds.length, 1, 'the rest of the profile is untouched');
+
+  res = await save('phone=5550001234&call_time=18%3A15');
+  assert.match(decodeURIComponent(res.headers.get('location')), /should start with \+ and the country code/);
+  assert.equal(profile().phone, '+15550001234', 'a bad number is not saved');
+
+  const page = await (await fetch(`${base}/?k=${KEY}`)).text();
+  assert.match(page, /value="\+919876543210"/);
+  assert.match(page, /6:15 pm/);
 });
 
 test('a photo that cannot be read gets a plain answer', async () => {

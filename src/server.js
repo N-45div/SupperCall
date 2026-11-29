@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config, IS_SPRITE } from './lib/env.js';
-import { runtime, profile, saveCall, listCalls, logEvent, readJson } from './lib/store.js';
+import { runtime, profile, saveCall, listCalls, logEvent, readJson, writeJson } from './lib/store.js';
 import { connected, connectorStatus } from './lib/connectors.js';
 import { checkFoods, ruleCount } from './rules.js';
 import { localReady, LOCAL_MODEL } from './ollama.js';
@@ -14,10 +14,11 @@ import { processCall } from './pipeline.js';
 import { tick } from './schedule.js';
 import { callFamily, callNotes, familyMessage } from './family.js';
 import { push, alertFor } from './notify.js';
-import { draftMedicine, draftFromPhoto, approveMedicine, removeMedicine, watchList } from './meds.js';
+import { draftMedicine, draftFromPhoto, approveMedicine, removeMedicine } from './meds.js';
 import { weeklyReportHook, weekOf } from './report.js';
 import { localNow } from './schedule.js';
 import { startCheck, finishCheck, getCheck, listChecks, photoPath } from './fridge.js';
+import { renderPage, STAGE } from './page.js';
 import { readFileSync, existsSync } from 'node:fs';
 
 const startedAt = new Date();
@@ -152,34 +153,35 @@ async function tickRoute(req, res) {
   send(res, 200, await tick(new Date(), tickHooks));
 }
 
-// ---------------------------------------------------------------- status page
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const PROVIDERS = ['elevenlabs', 'ollama', 'typesafe', 'pushover', 'pinecone', 'apify'];
-const LEVEL = { emergency: 'Emergency: family told now', alert: 'Family told tonight', review: 'Needs a human read', weekly: 'Weekly report only' };
-
-function callCard(c) {
-  const d = c.decision;
-  const jev = c.jev?.answers;
-  const steps = c.steps ? Object.entries(c.steps).map(([k, v]) => `<span>${esc(k)}: <b>${esc(v.by)}</b>${v.model ? ` (${esc(v.model)})` : ''}${v.note || v.error ? ` <i>${esc(v.note || v.error)}</i>` : ''}</span>`).join(' ') : '';
-  return `
-    <article>
-      <h3>${esc(c.started_at || c.placed_at || c.updated_at)} · ${esc(c.outcome || c.status || '')} ${c.red_flag ? '· <b class="red">RED FLAG</b>' : ''}</h3>
-      ${d ? `<p class="decision ${esc(d.level)}"><b>${esc(LEVEL[d.level] || d.level)}</b> · decided by ${esc(d.by)} · ${esc(d.reasons.join('; '))}${c.push ? ` · push ${c.push.sent ? 'sent' : `not sent (${esc(c.push.reason)})`}` : ''}${c.alert ? ` · family ${c.alert.sent ? 'phoned' : `not phoned (${esc(c.alert.reason)})`}` : ''}</p>` : ''}
-      <p>${esc(c.summary || c.failure_reason || '')}</p>
-      ${c.facts ? `<p class="facts">${Object.entries(c.facts).filter(([, v]) => v !== null && v !== '' && !(Array.isArray(v) && !v.length) && typeof v !== 'object').map(([k, v]) => `<span>${esc(k)}: <b>${esc(v)}</b></span>`).join(' ')}</p>` : ''}
-      ${(c.findings || []).map((f) => `<blockquote class="${esc(f.severity)}"><b>${esc(f.drug)}</b> (${esc(f.trigger)}): “${esc(f.label_quote)}” <a href="${esc(f.label_url)}">FDA label</a></blockquote>`).join('')}
-      ${jev ? `<p class="jev">TypeSafe Jev: ${Object.entries(jev).map(([k, a]) => `<span>${esc(k.replace(/_/g, ' '))} <b>${a.noul != null ? `${Math.round(a.noul * 100)}%` : a.score != null ? `${a.score.toFixed(1)}/2` : esc(a.choice)}</b></span>`).join(' ')}</p>` : ''}
-      ${steps ? `<p class="steps">${steps}</p>` : ''}
-    </article>`;
-}
-
-// The status page shows health information, so it needs the private key that
+// ---------------------------------------------------------------- family page
+// The page shows health information, so it needs the private key that
 // setup-agent prints (…/?k=<status_key>). Without it: a bare "I'm awake".
+// The HTML itself is built in page.js.
+const PROVIDERS = ['elevenlabs', 'ollama', 'typesafe', 'pushover', 'pinecone', 'apify'];
 const PRIVATE = '<!doctype html><meta charset="utf-8"><title>Supper Call</title><p>Supper Call is awake. This page is private.</p>';
 const keyOk = (req) => {
   const key = runtime.get().status_key;
   return Boolean(key) && safeEqual(new URL(req.url, 'http://x').searchParams.get('k') || '', key);
 };
+
+async function statusPage(req, res) {
+  if (!keyOk(req)) return send(res, 401, PRIVATE, 'text/html; charset=utf-8');
+  send(res, 200, renderPage({
+    p: profile(),
+    rt: runtime.get(),
+    key: runtime.get().status_key,
+    msg: new URL(req.url, 'http://x').searchParams.get('msg'),
+    calls: listCalls().slice(0, 10),
+    checks: listChecks(),
+    conns: await connectorStatus(PROVIDERS).catch(() => ({})),
+    local: await localReady(),
+    localModel: LOCAL_MODEL,
+    s: readJson('schedule.json', {}),
+    isSprite: IS_SPRITE,
+    startedAt,
+    ruleCount,
+  }), 'text/html; charset=utf-8');
+}
 
 // This week's report as plain Markdown text.
 function reportPage(req, res) {
@@ -190,12 +192,37 @@ function reportPage(req, res) {
   send(res, 200, saved?.markdown || 'No report yet this week. It is written on Sunday evening.', 'text/plain; charset=utf-8');
 }
 
-// ---------------------------------------------------------------- her medicines
-// The family adds, approves and removes medicines here (forms post back to the
-// page). Only approved medicines are used on her calls.
-const pageUrl = (msg) => `/?k=${encodeURIComponent(runtime.get().status_key)}${msg ? `&msg=${encodeURIComponent(msg)}` : ''}#meds`;
+// Forms post back here and land on the right part of the page with a message.
+const pageUrl = (msg, hash = '#meds') => `/?k=${encodeURIComponent(runtime.get().status_key)}${msg ? `&msg=${encodeURIComponent(msg)}` : ''}${hash}`;
 const redirect = (res, to) => { res.writeHead(303, { Location: to }); res.end(); };
 
+// ---------------------------------------------------------------- settings
+// Phone numbers, call time and her area, edited by the family on the page.
+const PHONE = /^\+[1-9]\d{7,14}$/;
+async function settingsForm(req, res) {
+  if (!keyOk(req)) return send(res, 401, PRIVATE, 'text/html; charset=utf-8');
+  const form = new URLSearchParams(await readBody(req, 5_000));
+  const p = profile();
+  const patch = {};
+  const problems = [];
+  for (const [field, who] of [['phone', `${p.elder_name}'s phone`], ['family_phone', 'Your phone']]) {
+    const v = (form.get(field) || '').replace(/[\s().-]/g, '');
+    if (v && !PHONE.test(v)) problems.push(`${who} should start with + and the country code, e.g. +1 555 123 4567.`);
+    else patch[field] = v;
+  }
+  const time = form.get('call_time') || '';
+  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) patch.call_time = time;
+  else problems.push('Pick a call time.');
+  patch.home_area = (form.get('home_area') || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (problems.length) return redirect(res, pageUrl(problems.join(' '), '#settings'));
+  writeJson('profile.json', { ...profile(), ...patch });
+  logEvent('settings.saved', { fields: Object.keys(patch).filter((k) => patch[k] !== p[k]) });
+  return redirect(res, pageUrl('Settings saved.', '#settings'));
+}
+
+// ---------------------------------------------------------------- her medicines
+// The family adds, approves and removes medicines here. Only approved
+// medicines are used on her calls.
 async function medsForm(req, res) {
   if (!keyOk(req)) return send(res, 401, PRIVATE, 'text/html; charset=utf-8');
   const form = new URLSearchParams(await readBody(req, 20_000));
@@ -227,41 +254,6 @@ async function medsPhoto(req, res) {
   }
 }
 
-function medCard(m, key) {
-  const watch = watchList(m.name);
-  const button = (action, label) => `<form method="post" action="/meds?k=${esc(key)}"><input type="hidden" name="name" value="${esc(m.name)}"><button name="action" value="${action}">${label}</button></form>`;
-  const source = [
-    m.typed_as && m.typed_as.toLowerCase() !== m.name && `entered as “${esc(m.typed_as)}”`,
-    m.read && `read from a bottle photo: “${esc(`${m.read.drug_name} ${m.read.strength}`.trim())}”${m.read.directions ? `, ${esc(m.read.directions)}` : ''}`,
-    m.rxcui ? `RxNorm ${esc(m.rxcui)}` : m.typed_as && '<b>RxNorm could not confirm this name. Please check the spelling.</b>',
-  ].filter(Boolean).join(' · ');
-  return `<div class="med${m.approved === false ? ' draft' : ''}">
-    <b>${esc(m.name)}</b> ${esc(m.dose || '')}${m.when ? ` (${esc(m.when)})` : ''} ${source ? `<small>${source}</small>` : ''}
-    <div class="watch">${watch.length
-      ? `Listens for: ${watch.map((w) => `<details><summary>${esc(w.listens_for)}</summary>“${esc(w.quote)}” <a href="${esc(w.url)}">FDA label</a></details>`).join('')}`
-      : "None of Supper Call's food rules apply to this medicine."}</div>
-    <div class="buttons">${m.approved === false ? button('approve', 'Approve') : ''}${button('remove', 'Remove')}</div>
-  </div>`;
-}
-
-function medsSection(p, key, msg) {
-  const approved = p.meds.filter((m) => m.approved !== false);
-  const drafts = p.meds.filter((m) => m.approved === false);
-  return `<h2 id="meds">Her medicines</h2>
-${msg ? `<p class="msg">${esc(msg)}</p>` : ''}
-${drafts.length ? `<h3>Needs your OK</h3>${drafts.map((m) => medCard(m, key)).join('')}` : ''}
-<h3>Approved</h3>
-${approved.map((m) => medCard(m, key)).join('') || '<p>None yet. Supper Call only uses medicines you approve.</p>'}
-<h3>Add one</h3>
-<form method="post" action="/meds?k=${esc(key)}" class="add">
-  <input name="name" placeholder="Name on the bottle, e.g. Zocor" required>
-  <input name="dose" placeholder="Strength, e.g. 20 mg">
-  <input name="when" placeholder="When, e.g. evening">
-  <button name="action" value="add">Add for review</button>
-</form>
-<p><label>Or photograph the bottle: <input type="file" accept="image/*" capture="environment" id="photo"></label> <span id="photo-status"></span></p>`;
-}
-
 // ---------------------------------------------------------------- her fridge
 // A fridge photo is read while the family waits (a few seconds on the Sprite);
 // TypeSafe, Apify and the call run after, and the page polls /fridge/status.
@@ -280,15 +272,6 @@ async function fridgePhoto(req, res) {
   finishCheck(check.id);
 }
 
-const STAGE = {
-  read: 'Photo read.',
-  typesafe: 'Asking TypeSafe whether the family should hear about it…',
-  apify: 'Finding senior lunch programs and food banks near her with Apify…',
-  notify: 'Telling the family…',
-  done: 'Done.',
-  failed: 'Something went wrong. The details are on the page.',
-};
-
 async function fridgeStatus(req, res) {
   if (!keyOk(req)) return send(res, 401, { error: 'unauthorized' });
   const check = getCheck(new URL(req.url, 'http://x').searchParams.get('id'));
@@ -305,121 +288,10 @@ function fridgeImage(req, res) {
   res.end(readFileSync(file));
 }
 
-const FRIDGE_LEVEL = { tell: 'Her fridge phoned the family', note: 'Worth a look', fine: 'Enough food in' };
-
-function fridgeCard(c, key) {
-  const d = c.decision;
-  const jev = c.jev?.answers;
-  const places = c.places?.places || [];
-  const steps = Object.entries(c.steps || {}).map(([k, v]) => `<span>${esc(k)}: <b>${esc(v.by)}</b>${v.model ? ` (${esc(v.model)})` : ''}${v.note || v.error ? ` <i>${esc(v.note || v.error)}</i>` : ''}</span>`).join(' ');
-  return `<article class="fridge-check">
-    <img src="/fridge/photo?k=${esc(key)}&id=${esc(c.id)}" alt="Her fridge, ${esc(c.at)}">
-    <div>
-      <h3>${esc(c.at)} · looks <b>${esc(c.read.fullness)}</b> · fresh food ${c.read.fresh_food ? 'yes' : 'no'}</h3>
-      <p>Seen: ${esc(c.read.items.join(', ') || 'nothing')}</p>
-      ${c.done ? '' : `<p class="msg" data-check="${esc(c.id)}">${esc(STAGE[c.stage] || c.stage)}</p>`}
-      ${d ? `<p class="decision ${esc(d.level)}"><b>${esc(FRIDGE_LEVEL[d.level])}</b> · decided by ${esc(d.by)} · ${esc(d.reasons.join('; '))}${c.push ? ` · push ${c.push.sent ? 'sent' : `not sent (${esc(c.push.reason)})`}` : ''}${c.alert ? ` · fridge ${c.alert.sent ? 'phoned the family' : `did not call (${esc(c.alert.reason)})`}` : ''}</p>` : ''}
-      ${jev ? `<p class="jev">TypeSafe Jev: ${Object.entries(jev).map(([k, a]) => `<span>${esc(k.replace(/_/g, ' '))} <b>${a.noul != null ? `${Math.round(a.noul * 100)}%` : esc(a.score ?? a.choice)}</b></span>`).join(' ')}</p>` : ''}
-      ${places.length ? `<p>Near her (Apify, Google Maps search near ${esc(c.places.area)}). Call to check what they offer:</p><ul class="places">${places.map((x) => `<li><b>${x.website ? `<a href="${esc(x.website)}">${esc(x.name)}</a>` : esc(x.name)}</b> ${x.kind ? `<small>${esc(x.kind)}</small>` : ''}<br>${esc(x.address)}${x.phone ? ` · <a href="tel:${esc(x.phone.replace(/[^\d+]/g, ''))}">${esc(x.phone)}</a>` : ''}${x.hours.length ? `<br><small>${esc(x.hours.slice(0, 2).join(' · '))}${x.hours.length > 2 ? ' …' : ''}</small>` : ''}</li>`).join('')}</ul>` : ''}
-      ${steps ? `<p class="steps">${steps}</p>` : ''}
-    </div>
-  </article>`;
-}
-
-function fridgeSection(p, key, local) {
-  const [latest, ...older] = listChecks();
-  return `<h2 id="fridge">Her fridge</h2>
-<p>Snap the inside of ${esc(p.elder_name)}'s fridge now and then. ${local ? 'The photo is read here on the Sprite and never leaves it. ' : ''}If she looks low on food, her fridge phones ${esc(p.family_name)} with senior lunch programs and food banks near ${p.home_area ? esc(p.home_area) : '<b>her (add "home_area" to the profile)</b>'}.</p>
-<p><label>Photograph her fridge: <input type="file" accept="image/*" capture="environment" id="fridge-photo"></label> <span id="fridge-status"></span></p>
-${latest ? fridgeCard(latest, key) : '<p>No fridge photos yet.</p>'}
-${older.length ? `<details><summary>Earlier photos (${older.length})</summary>${older.slice(0, 5).map((c) => fridgeCard(c, key)).join('')}</details>` : ''}`;
-}
-
-// Both photo inputs shrink the picture in the browser before sending it.
-const PAGE_SCRIPT = `<script>
-const k = new URLSearchParams(location.search).get('k');
-const go = (msg, hash) => { location.href = '/?k=' + encodeURIComponent(k) + (msg ? '&msg=' + encodeURIComponent(msg) : '') + hash; };
-async function sendPhoto(path, file) {
-  const img = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
-  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * scale), height: Math.round(img.height * scale) });
-  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-  const image = canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
-  const r = await fetch(path + '?k=' + encodeURIComponent(k), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image }) });
-  return r.json();
-}
-document.getElementById('photo').onchange = async (e) => {
-  const status = document.getElementById('photo-status');
-  if (!e.target.files[0]) return;
-  status.textContent = 'Reading the label…';
-  try { const out = await sendPhoto('/meds/photo', e.target.files[0]); go(out.message || out.error, '#meds'); }
-  catch { status.textContent = 'That photo could not be read. Type the name instead.'; }
-};
-async function follow(id, status) {
-  for (;;) {
-    const s = await (await fetch('/fridge/status?k=' + encodeURIComponent(k) + '&id=' + encodeURIComponent(id))).json();
-    status.textContent = s.message;
-    if (s.done || s.error) return go('', '#fridge');
-    await new Promise((r) => setTimeout(r, 2500));
-  }
-}
-document.getElementById('fridge-photo').onchange = async (e) => {
-  const status = document.getElementById('fridge-status');
-  if (!e.target.files[0]) return;
-  status.textContent = 'Looking in her fridge…';
-  try {
-    const out = await sendPhoto('/fridge/photo', e.target.files[0]);
-    if (!out.ok) { status.textContent = out.error; return; }
-    status.textContent = out.message;
-    await follow(out.id, status);
-  } catch { status.textContent = 'That photo could not be read. Please try again.'; }
-};
-const running = document.querySelector('[data-check]');
-if (running) follow(running.dataset.check, running);
-</script>`;
-
-async function statusPage(req, res) {
-  if (!keyOk(req)) return send(res, 401, PRIVATE, 'text/html; charset=utf-8');
-  const p = profile();
-  const s = readJson('schedule.json', {});
-  const conns = await connectorStatus(PROVIDERS).catch(() => ({}));
-  const key = runtime.get().status_key;
-  const msg = new URL(req.url, 'http://x').searchParams.get('msg');
-  const line = p.family_phone && runtime.get().family_agent_id
-    ? `When it matters, Supper Call phones ${esc(p.family_name)} at ${esc(`${p.family_phone.slice(0, -4)}••••`)}.`
-    : '<b>The family line is not set up yet</b> (add "family_phone" to the profile).';
-  const rows = listCalls().slice(0, 10).map(callCard).join('') || '<p>No calls yet.</p>';
-  send(res, 200, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Supper Call</title>
-<style>body{font:16px/1.5 system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;color:#222}
-h1{margin-bottom:0}small{color:#666}article{border-top:1px solid #ddd;padding:.5rem 0}
-.facts span,.jev span,.steps span,.conns span{display:inline-block;margin-right:1rem;font-size:.9em}
-.steps,.jev{color:#555}.conns .off{color:#999;text-decoration:line-through}
-blockquote{margin:.5rem 0;padding:.5rem;border-left:4px solid #c90;background:#fff8e6}
-blockquote.alert{border-color:#c33;background:#fdecec}.red{color:#c33}
-.decision{padding:.25rem .5rem;border-radius:4px;background:#eef}.decision.emergency,.decision.alert{background:#fdecec}.decision.review{background:#fff8e6}
-.med{border:1px solid #ddd;border-radius:6px;padding:.5rem .75rem;margin:.5rem 0}.med.draft{border-color:#c90;background:#fff8e6}
-.med small{color:#555;display:block}.watch{font-size:.9em;margin:.25rem 0}.watch details{display:inline-block;margin-right:.75rem}
-.buttons form,.buttons{display:inline}.buttons button{margin-right:.5rem}.add input{margin:.2rem .2rem .2rem 0;padding:.3rem}
-.msg{background:#e8f5e9;padding:.4rem .6rem;border-radius:4px}
-.fridge-check{display:flex;gap:1rem;align-items:flex-start}.fridge-check img{width:180px;border-radius:6px;flex:none}
-.fridge-check h3{margin:.2rem 0}.decision.tell{background:#fdecec}.decision.note{background:#fff8e6}.places{padding-left:1.2rem}.places li{margin:.3rem 0}
-@media(max-width:560px){.fridge-check{display:block}.fridge-check img{width:100%}}</style>
-<h1>Supper Call</h1>
-<small>Awake since ${esc(startedAt.toISOString())} · ${IS_SPRITE ? 'running on a Fly.io Sprite' : 'running locally'} · ${ruleCount} FDA label rules loaded</small>
-<p>Calling ${esc(p.elder_name)} daily at ${esc(p.call_time)} (${esc(p.timezone)})${p.paused ? ' · <b>paused</b>' : ''}${p.phone ? '' : ' · <b>no phone number yet</b>'}. ${line}
-${s.last_action ? `<br>Last tick ${esc(s.last_tick)}: ${esc(s.last_action)}.` : ''} <a href="/report?k=${esc(key)}">This week's report</a></p>
-<p class="conns">Connectors: ${PROVIDERS.map((x) => `<span class="${conns[x] ? '' : 'off'}">${esc(x)}</span>`).join('')} · On the Sprite: <span class="${await localReady() ? '' : 'off'}">${esc(LOCAL_MODEL)}</span></p>
-<h2>Calls</h2>
-${rows}
-${medsSection(p, key, msg)}
-${fridgeSection(p, key, await localReady())}
-${PAGE_SCRIPT}`, 'text/html; charset=utf-8');
-}
-
 const routes = {
   'GET /': statusPage,
   'GET /report': reportPage,
+  'POST /settings': settingsForm,
   'POST /meds': medsForm,
   'POST /meds/photo': medsPhoto,
   'POST /fridge/photo': fridgePhoto,
