@@ -126,16 +126,31 @@ async function search(text, { topK, filter }) {
   return (r?.result?.hits || []).map((h) => ({ id: h._id, score: h._score, ...h.fields }));
 }
 
+// A name like "Joan" scores low against a whole sentence (measured 0.19, the
+// same as unrelated topics), so a note that says the topic's own words counts
+// as a match too.
+const STOP = new Set(['the', 'and', 'her', 'his', 'she', 'him', 'about', 'with', 'that', 'this', 'from', 'have', 'has', 'had',
+  'was', 'were', 'for', 'what', 'when', 'you', 'your', 'are', 'not', 'but', 'been', 'some', 'any', 'all', 'very', 'just', 'day', 'today']);
+const keyWords = (s) => (String(s).toLowerCase().match(/[a-z]{3,}/g) || []).filter((w) => !STOP.has(w));
+const mentions = (text, words) => words.some((w) => new RegExp(`\\b${w}`, 'i').test(text));
+
 // During a call: what did she say about this before? [{ when, said }]
 export async function recall(topic, { exclude, p = profile(), now = new Date() } = {}) {
   if (!(await connected('pinecone'))) return [];
   const today = dayOf(now.toISOString(), p.timezone || 'UTC');
-  const hits = await search(topic, { topK: 6 });
-  return hits
-    .filter((h) => h.score >= RECALL_MIN && h.source !== exclude)
+  const words = keyWords(topic);
+  const seen = new Set();
+  return (await search(topic, { topK: 8 }))
+    .filter((h) => h.source !== exclude && (h.score >= RECALL_MIN || (h.score >= 0.1 && mentions(h.text, words))))
+    .filter((h) => !seen.has(h.source) && seen.add(h.source)) // one note per call
     .slice(0, 3)
     .map((h) => ({ when: spokenDate(h.date, today), said: h.text }));
 }
+
+// What's worth asking about again: her own worries first, then a bare fridge,
+// then a day she ate little or felt low. An ordinary day isn't a follow-up.
+const WEIGHT = { concern: 1, fridge: 0.8, day: 0.3, summary: 0.2 };
+const worthAsking = (h) => h.kind !== 'day' || /appetite poor|mood low|ate [01] meal/i.test(h.text);
 
 // Before a call: up to three things from the last two weeks worth asking
 // about again, newest first, as one line for the agent. 'none' if nothing.
@@ -147,11 +162,11 @@ export async function followUps({ p = profile(), now = new Date() } = {}) {
     const hits = await search('worries, aches and pains, feeling low or lonely, not eating, or plans she mentioned that are worth asking about again', {
       topK: 8, filter: { day: { $gte: since } },
     });
-    // Her own words and her day say more than a summary; use summaries only to fill up.
-    const others = hits.filter((h) => h.kind !== 'summary');
-    const picked = (others.length >= 3 ? others : hits)
-      .sort((a, b) => b.day - a.day || b.score - a.score)
-      .slice(0, 3);
+    const picked = hits
+      .filter(worthAsking)
+      .sort((a, b) => ((WEIGHT[b.kind] ?? 0) + b.score) - ((WEIGHT[a.kind] ?? 0) + a.score))
+      .slice(0, 3)
+      .sort((a, b) => b.day - a.day); // newest first when said
     return picked.length ? picked.map((h) => `${spokenDate(h.date, today)}: ${h.text}`).join(' | ') : 'none';
   } catch (err) {
     logEvent('memory.followups_failed', { status: err.status, message: err.message.slice(0, 200) });

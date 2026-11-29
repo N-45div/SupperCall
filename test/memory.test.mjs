@@ -79,6 +79,9 @@ test('the recall tool finds what she said before, by meaning', async () => {
   assert.equal(search.body.query.inputs.text, 'her leg is sore');
   assert.equal(readJson('calls/convNOW.json').recalled[0].topic, 'her leg is sore', 'shown on the family page');
 
+  const soup = await (await tool({ topic: 'the soup' })).json();
+  assert.ok(soup.memories.some((m) => m.said === 'Ruth said the soup tasted metallic.'), 'a note that says the word counts, even with a low score');
+
   net.on(`${HOST}/records/namespaces/elder/search`, { result: { hits: [] } });
   assert.match((await (await tool({ topic: 'her cat' })).json()).message, /Nothing about that/);
   net.on(`${HOST}/records/namespaces/elder/search`, () => new Response('{"error":"down"}', { status: 500 }));
