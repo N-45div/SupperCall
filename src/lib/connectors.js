@@ -13,7 +13,6 @@ const DIRECT = {
   elevenlabs: { base: 'https://api.elevenlabs.io', keyEnv: 'ELEVENLABS_API_KEY', headers: (k) => ({ 'xi-api-key': k }) },
   ollama: { base: 'https://ollama.com', keyEnv: 'OLLAMA_API_KEY', headers: bearer },
   typesafe: { base: 'https://api.typesafe.ai', keyEnv: 'TYPESAFE_API_KEY', headers: bearer },
-  box: { base: 'https://api.box.com/2.0', keyEnv: 'BOX_DEVELOPER_TOKEN', headers: bearer },
   pinecone: { base: 'https://api.pinecone.io', keyEnv: 'PINECONE_API_KEY', headers: (k) => ({ 'Api-Key': k }) },
   apify: { base: 'https://api.apify.com', keyEnv: 'APIFY_TOKEN', headers: bearer },
 };
@@ -71,7 +70,7 @@ export async function connectorStatus(providers) {
 
 // api('elevenlabs', '/v1/convai/agents', { method: 'POST', body: {...} })
 //   body: a plain object is sent as JSON; FormData/string/Buffer are sent as-is.
-//   base: override the host in direct mode (Box uploads live on upload.box.com).
+//   base: override the host in direct mode.
 //   raw: return the Response instead of parsed JSON (for file downloads).
 export async function api(provider, path, { method = 'GET', body, headers = {}, query, base, raw = false, timeoutMs = 60_000 } = {}) {
   const mode = connectorMode(provider);

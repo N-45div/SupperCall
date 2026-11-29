@@ -1,19 +1,18 @@
 // Supper Call server. Runs on the Sprite as a Service on :8080, so it restarts
-// whenever an inbound request (a webhook, a tool call, the hourly tick) wakes
-// the Sprite from sleep.
+// whenever an inbound request (a webhook, a tool call, the tick, the family
+// opening their page) wakes the Sprite from sleep.
 import http from 'node:http';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config, IS_SPRITE } from './lib/env.js';
 import { runtime, profile, saveCall, listCalls, logEvent, readJson } from './lib/store.js';
-import { connected, connectorStatus } from './lib/connectors.js';
+import { connectorStatus } from './lib/connectors.js';
 import { checkFoods, ruleCount } from './rules.js';
 import { processCall } from './pipeline.js';
 import { tick } from './schedule.js';
 import { callFamily, callNotes, familyMessage } from './family.js';
-import { syncBox } from './intake.js';
-import { boxFolders } from './box.js';
+import { draftMedicine, draftFromPhoto, approveMedicine, removeMedicine, watchList } from './meds.js';
 import { weeklyReportHook, weekOf } from './report.js';
 import { localNow } from './schedule.js';
 
@@ -21,14 +20,18 @@ const startedAt = new Date();
 
 // Run on every tick, before deciding whether to call.
 export const tickHooks = {
-  box: async () => (boxFolders() && await connected('box') ? syncBox() : null),
   report: weeklyReportHook,
 };
 
 // ---------------------------------------------------------------- helpers
-const readBody = (req) => new Promise((resolve, reject) => {
+const readBody = (req, limit = 1_000_000) => new Promise((resolve, reject) => {
   const chunks = [];
-  req.on('data', (c) => chunks.push(c));
+  let size = 0;
+  req.on('data', (c) => {
+    size += c.length;
+    if (size > limit) { reject(Object.assign(new Error('body too large'), { status: 413 })); req.destroy(); return; }
+    chunks.push(c);
+  });
   req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
   req.on('error', reject);
 });
@@ -141,7 +144,7 @@ async function tickRoute(req, res) {
 
 // ---------------------------------------------------------------- status page
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const PROVIDERS = ['elevenlabs', 'ollama', 'typesafe', 'box', 'pinecone', 'apify'];
+const PROVIDERS = ['elevenlabs', 'ollama', 'typesafe', 'pinecone', 'apify'];
 const LEVEL = { emergency: 'Emergency: family phoned', alert: 'Family phoned tonight', review: 'Needs a human read', weekly: 'Weekly report only' };
 
 function callCard(c) {
@@ -168,7 +171,7 @@ const keyOk = (req) => {
   return Boolean(key) && safeEqual(new URL(req.url, 'http://x').searchParams.get('k') || '', key);
 };
 
-// This week's report as plain text (the same Markdown that goes to Box).
+// This week's report as plain Markdown text.
 function reportPage(req, res) {
   if (!keyOk(req)) return send(res, 401, PRIVATE, 'text/html; charset=utf-8');
   const p = profile();
@@ -177,12 +180,107 @@ function reportPage(req, res) {
   send(res, 200, saved?.markdown || 'No report yet this week. It is written on Sunday evening.', 'text/plain; charset=utf-8');
 }
 
+// ---------------------------------------------------------------- her medicines
+// The family adds, approves and removes medicines here (forms post back to the
+// page). Only approved medicines are used on her calls.
+const pageUrl = (msg) => `/?k=${encodeURIComponent(runtime.get().status_key)}${msg ? `&msg=${encodeURIComponent(msg)}` : ''}#meds`;
+const redirect = (res, to) => { res.writeHead(303, { Location: to }); res.end(); };
+
+async function medsForm(req, res) {
+  if (!keyOk(req)) return send(res, 401, PRIVATE, 'text/html; charset=utf-8');
+  const form = new URLSearchParams(await readBody(req, 20_000));
+  const name = form.get('name') || '';
+  const action = form.get('action');
+  if (action === 'add') {
+    try {
+      const med = await draftMedicine({ name, dose: form.get('dose') || '', when: form.get('when') || '' });
+      return redirect(res, pageUrl(`${med.name} is waiting for your OK.`));
+    } catch (err) { return redirect(res, pageUrl(err.message)); }
+  }
+  if (!profile().meds.some((m) => m.name === name)) return redirect(res, pageUrl('That medicine is not on her list.'));
+  if (action === 'approve') { approveMedicine(name); return redirect(res, pageUrl(`${name} is approved. Supper Call will use it from her next call.`)); }
+  if (action === 'remove') { removeMedicine(name); return redirect(res, pageUrl(`${name} was removed.`)); }
+  return redirect(res, pageUrl());
+}
+
+// A bottle photo, sent by the page as base64 JSON (shrunk in the browser first).
+async function medsPhoto(req, res) {
+  if (!keyOk(req)) return send(res, 401, { error: 'unauthorized' });
+  const body = parseJson(await readBody(req, 8_000_000));
+  if (!body?.image) return send(res, 400, { error: 'no photo' });
+  try {
+    const med = await draftFromPhoto(Buffer.from(body.image, 'base64'));
+    return send(res, 200, { ok: true, name: med.name, message: `${med.name} is waiting for your OK.` });
+  } catch (err) {
+    logEvent('meds.photo_failed', { status: err.status, message: err.message.slice(0, 200) });
+    return send(res, err.status === 422 ? 422 : 502, { error: err.status === 422 ? err.message : "Couldn't read the photo right now. Type the name instead." });
+  }
+}
+
+function medCard(m, key) {
+  const watch = watchList(m.name);
+  const button = (action, label) => `<form method="post" action="/meds?k=${esc(key)}"><input type="hidden" name="name" value="${esc(m.name)}"><button name="action" value="${action}">${label}</button></form>`;
+  const source = [
+    m.typed_as && m.typed_as.toLowerCase() !== m.name && `entered as “${esc(m.typed_as)}”`,
+    m.read && `read from a bottle photo: “${esc(`${m.read.drug_name} ${m.read.strength}`.trim())}”${m.read.directions ? `, ${esc(m.read.directions)}` : ''}`,
+    m.rxcui ? `RxNorm ${esc(m.rxcui)}` : m.typed_as && '<b>RxNorm could not confirm this name. Please check the spelling.</b>',
+  ].filter(Boolean).join(' · ');
+  return `<div class="med${m.approved === false ? ' draft' : ''}">
+    <b>${esc(m.name)}</b> ${esc(m.dose || '')}${m.when ? ` (${esc(m.when)})` : ''} ${source ? `<small>${source}</small>` : ''}
+    <div class="watch">${watch.length
+      ? `Listens for: ${watch.map((w) => `<details><summary>${esc(w.listens_for)}</summary>“${esc(w.quote)}” <a href="${esc(w.url)}">FDA label</a></details>`).join('')}`
+      : "None of Supper Call's food rules apply to this medicine."}</div>
+    <div class="buttons">${m.approved === false ? button('approve', 'Approve') : ''}${button('remove', 'Remove')}</div>
+  </div>`;
+}
+
+function medsSection(p, key, msg) {
+  const approved = p.meds.filter((m) => m.approved !== false);
+  const drafts = p.meds.filter((m) => m.approved === false);
+  return `<h2 id="meds">Her medicines</h2>
+${msg ? `<p class="msg">${esc(msg)}</p>` : ''}
+${drafts.length ? `<h3>Needs your OK</h3>${drafts.map((m) => medCard(m, key)).join('')}` : ''}
+<h3>Approved</h3>
+${approved.map((m) => medCard(m, key)).join('') || '<p>None yet. Supper Call only uses medicines you approve.</p>'}
+<h3>Add one</h3>
+<form method="post" action="/meds?k=${esc(key)}" class="add">
+  <input name="name" placeholder="Name on the bottle, e.g. Zocor" required>
+  <input name="dose" placeholder="Strength, e.g. 20 mg">
+  <input name="when" placeholder="When, e.g. evening">
+  <button name="action" value="add">Add for review</button>
+</form>
+<p><label>Or photograph the bottle: <input type="file" accept="image/*" capture="environment" id="photo"></label> <span id="photo-status"></span></p>
+<script>
+document.getElementById('photo').onchange = async (e) => {
+  const file = e.target.files[0];
+  const status = document.getElementById('photo-status');
+  if (!file) return;
+  status.textContent = 'Reading the label…';
+  try {
+    const img = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+    const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * scale), height: Math.round(img.height * scale) });
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    const image = canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+    const k = new URLSearchParams(location.search).get('k');
+    const r = await fetch('/meds/photo?k=' + encodeURIComponent(k), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image }) });
+    const out = await r.json();
+    location.href = '/?k=' + encodeURIComponent(k) + '&msg=' + encodeURIComponent(out.message || out.error) + '#meds';
+  } catch (err) { status.textContent = 'That photo could not be read. Type the name instead.'; }
+};
+</script>`;
+}
+
 async function statusPage(req, res) {
   if (!keyOk(req)) return send(res, 401, PRIVATE, 'text/html; charset=utf-8');
   const p = profile();
   const s = readJson('schedule.json', {});
   const conns = await connectorStatus(PROVIDERS).catch(() => ({}));
-  const meds = p.meds.filter((m) => m.approved !== false).map((m) => `${m.name} ${m.dose || ''}`.trim()).join(', ') || 'none approved yet';
+  const key = runtime.get().status_key;
+  const msg = new URL(req.url, 'http://x').searchParams.get('msg');
+  const line = p.family_phone && runtime.get().family_agent_id
+    ? `When it matters, Supper Call phones ${esc(p.family_name)} at ${esc(`${p.family_phone.slice(0, -4)}••••`)}.`
+    : '<b>The family line is not set up yet</b> (add "family_phone" to the profile).';
   const rows = listCalls().slice(0, 10).map(callCard).join('') || '<p>No calls yet.</p>';
   send(res, 200, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Supper Call</title>
@@ -192,18 +290,26 @@ h1{margin-bottom:0}small{color:#666}article{border-top:1px solid #ddd;padding:.5
 .steps,.jev{color:#555}.conns .off{color:#999;text-decoration:line-through}
 blockquote{margin:.5rem 0;padding:.5rem;border-left:4px solid #c90;background:#fff8e6}
 blockquote.alert{border-color:#c33;background:#fdecec}.red{color:#c33}
-.decision{padding:.25rem .5rem;border-radius:4px;background:#eef}.decision.emergency,.decision.alert{background:#fdecec}.decision.review{background:#fff8e6}</style>
+.decision{padding:.25rem .5rem;border-radius:4px;background:#eef}.decision.emergency,.decision.alert{background:#fdecec}.decision.review{background:#fff8e6}
+.med{border:1px solid #ddd;border-radius:6px;padding:.5rem .75rem;margin:.5rem 0}.med.draft{border-color:#c90;background:#fff8e6}
+.med small{color:#555;display:block}.watch{font-size:.9em;margin:.25rem 0}.watch details{display:inline-block;margin-right:.75rem}
+.buttons form,.buttons{display:inline}.buttons button{margin-right:.5rem}.add input{margin:.2rem .2rem .2rem 0;padding:.3rem}
+.msg{background:#e8f5e9;padding:.4rem .6rem;border-radius:4px}</style>
 <h1>Supper Call</h1>
 <small>Awake since ${esc(startedAt.toISOString())} · ${IS_SPRITE ? 'running on a Fly.io Sprite' : 'running locally'} · ${ruleCount} FDA label rules loaded</small>
-<p>Calling ${esc(p.elder_name)} daily at ${esc(p.call_time)} (${esc(p.timezone)})${p.paused ? ' · <b>paused</b>' : ''}${p.phone ? '' : ' · <b>no phone number yet</b>'}. Approved medicines: ${esc(meds)}.
-${s.last_action ? `<br>Last tick ${esc(s.last_tick)}: ${esc(s.last_action)}.` : ''} <a href="/report?k=${esc(runtime.get().status_key)}">This week's report</a></p>
+<p>Calling ${esc(p.elder_name)} daily at ${esc(p.call_time)} (${esc(p.timezone)})${p.paused ? ' · <b>paused</b>' : ''}${p.phone ? '' : ' · <b>no phone number yet</b>'}. ${line}
+${s.last_action ? `<br>Last tick ${esc(s.last_tick)}: ${esc(s.last_action)}.` : ''} <a href="/report?k=${esc(key)}">This week's report</a></p>
 <p class="conns">Connectors: ${PROVIDERS.map((x) => `<span class="${conns[x] ? '' : 'off'}">${esc(x)}</span>`).join('')}</p>
-${rows}`, 'text/html; charset=utf-8');
+<h2>Calls</h2>
+${rows}
+${medsSection(p, key, msg)}`, 'text/html; charset=utf-8');
 }
 
 const routes = {
   'GET /': statusPage,
   'GET /report': reportPage,
+  'POST /meds': medsForm,
+  'POST /meds/photo': medsPhoto,
   'GET /healthz': (req, res) => send(res, 200, { ok: true, awake_since: startedAt.toISOString(), sprite: IS_SPRITE }),
   'POST /tools/check-foods': checkFoodsTool,
   'POST /tools/red-flag': redFlagTool,
@@ -218,7 +324,7 @@ export const server = http.createServer(async (req, res) => {
     send(res, 404, { error: 'not found' });
   } catch (err) {
     logEvent('error', { path: new URL(req.url, 'http://x').pathname, message: err.message });
-    if (!res.headersSent) send(res, 500, { error: 'internal error' });
+    if (!res.headersSent) send(res, err.status === 413 ? 413 : 500, { error: err.status === 413 ? 'too large' : 'internal error' });
   }
 });
 

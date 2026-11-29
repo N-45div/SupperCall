@@ -1,13 +1,11 @@
-// The weekly report: a plain Markdown file in the family's Box folder with each
-// day at a glance, every label warning (quoted, with its FDA link), the
-// questions to take to her pharmacist, and why each alert was or wasn't sent.
-import { listCalls, profile, readJson, writeJson, runtime, logEvent } from './lib/store.js';
-import { connected } from './lib/connectors.js';
-import { upload, boxFolders } from './box.js';
+// The weekly report: plain Markdown on the family page with each day at a
+// glance, every label warning (quoted, with its FDA link), the questions to
+// take to her pharmacist, and why the family was or wasn't phoned.
+import { listCalls, profile, writeJson, runtime, logEvent } from './lib/store.js';
 import { localNow } from './schedule.js';
 
 const DAY = 86_400_000;
-const LEVEL = { emergency: 'Emergency: family paged', alert: 'Family told that night', review: 'Flagged for a human read', weekly: 'Weekly report only' };
+const LEVEL = { emergency: 'Emergency: family phoned', alert: 'Family phoned that night', review: 'Flagged for a human read', weekly: 'Weekly report only' };
 
 // Monday–Sunday week containing `date` (YYYY-MM-DD), as a list of dates.
 export function weekOf(date) {
@@ -75,19 +73,13 @@ export function buildReport(date, { calls = listCalls(), p = profile() } = {}) {
   ].join('\n');
 }
 
-// Write this week's report to Box (and keep a local copy for the status page).
-export async function writeReport(date) {
+// Save this week's report for the family page (/report).
+export function writeReport(date) {
   const md = buildReport(date);
   const name = `Week of ${weekOf(date)[0]}.md`;
   writeJson(`reports/${weekOf(date)[0]}.json`, { name, markdown: md, at: new Date().toISOString() });
-  const folders = boxFolders();
-  let box = null;
-  if (folders && await connected('box')) {
-    const file = await upload(name, folders.reports, md, 'text/markdown');
-    box = { file_id: file.id, name };
-  }
-  logEvent('report.written', { name, box: Boolean(box) });
-  return { name, box };
+  logEvent('report.written', { name });
+  return { name };
 }
 
 // Tick hook: once a week, on Sunday evening after the call window opens.
@@ -96,7 +88,7 @@ export async function weeklyReportHook({ date, minutes, weekday, profile: p }) {
   if (weekday !== 'Sun' || minutes < h * 60 + m + 60) return null;
   const week = weekOf(date)[0];
   if (runtime.get().report_week === week) return null;
-  const r = await writeReport(date);
+  const r = writeReport(date);
   runtime.set({ report_week: week });
   return r;
 }
