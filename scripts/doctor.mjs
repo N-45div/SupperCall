@@ -5,6 +5,7 @@
 import { api, connected, connectorMode } from '../src/lib/connectors.js';
 import { profile, runtime } from '../src/lib/store.js';
 import { TEXT_MODEL, VISION_MODEL, LOCAL_MODEL, localReady } from '../src/ollama.js';
+import { APIFY_TASK } from '../src/places.js';
 
 const p = profile();
 const rt = runtime.get();
@@ -12,7 +13,9 @@ const CHECKS = {
   elevenlabs: async () => {
     const agent = (await api('elevenlabs', `/v1/convai/agents/${rt.agent_id}`)).name;
     const line = rt.family_agent_id ? (await api('elevenlabs', `/v1/convai/agents/${rt.family_agent_id}`)).name : null;
+    const fridge = rt.fridge_agent_id ? (await api('elevenlabs', `/v1/convai/agents/${rt.fridge_agent_id}`)).name : null;
     return `agent "${agent}"; ${line ? `family line "${line}"` : 'no family line yet (scripts/setup-agent.mjs)'}; `
+      + `${fridge ? `fridge "${fridge}"` : 'no fridge yet'}; `
       + `family phone ${p.family_phone ? 'set' : 'not set ("family_phone" in the profile)'}`;
   },
   ollama: async () => { // Ollama Cloud, through the connector
@@ -27,14 +30,13 @@ const CHECKS = {
     return 'family user key is valid';
   },
   pinecone: async () => `${(await api('pinecone', '/indexes', { headers: { 'X-Pinecone-Api-Version': '2026-07' } })).indexes?.length ?? 0} index(es)`,
-  // The Apify connector only forwards Actor runs and datasets, so ask for a run
-  // that can't exist: Apify's own "not found" proves the key and route work.
+  // The Apify connector runs saved tasks and reads runs and datasets. The
+  // fridge's task is saved once from the laptop (scripts/setup-apify.mjs).
   apify: async () => {
-    try { await api('apify', '/v2/actor-runs/supper-call-doctor'); } catch (err) {
-      if (err.status === 404 && /record-not-found/.test(err.message)) return 'reachable (Actor runs and datasets)';
-      throw err;
-    }
-    return 'reachable';
+    const tasks = (await api('apify', '/v2/actor-tasks', { query: { limit: '100' } })).data.items;
+    const task = tasks.find((t) => t.name === APIFY_TASK);
+    return `${task ? `task "${APIFY_TASK}" ready` : 'reachable, but no fridge task yet (run scripts/setup-apify.mjs on the laptop)'}; `
+      + `home_area ${p.home_area ? `"${p.home_area}"` : 'not set'}`;
   },
 };
 
