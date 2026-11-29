@@ -17,7 +17,8 @@ function loadEnv(file) {
     if (process.env[key] === undefined) process.env[key] = value.replace(/^(['"])(.*)\1$/, '$2');
   }
 }
-loadEnv(path.join(ROOT, '.env'));
+// Never under `node --test`: tests set fake keys themselves and must not reach real APIs.
+if (!process.env.NODE_TEST_CONTEXT) loadEnv(path.join(ROOT, '.env'));
 
 // Every Sprite has a management socket at /.sprite/api.sock.
 export const IS_SPRITE = existsSync('/.sprite');

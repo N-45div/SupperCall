@@ -10,6 +10,10 @@ import path from 'node:path';
 const dataDir = mkdtempSync(path.join(os.tmpdir(), 'supper-call-test-'));
 process.env.DATA_DIR = dataDir;
 process.env.OLLAMA_LOCAL_URL = ''; // never use an Ollama running on this machine
+// No API is reachable from these tests: every outside request fails loudly,
+// and each post-call step falls back the way it would in production.
+const { stubFetch } = await import('./helpers.mjs');
+const net = stubFetch();
 const TOKEN = 'test-tool-token';
 const SECRET = 'test-webhook-secret';
 const STATUS_KEY = 'test-status-key';
@@ -30,7 +34,7 @@ before(async () => {
   await new Promise((r) => server.listen(0, r));
   base = `http://127.0.0.1:${server.address().port}`;
 });
-after(() => { server.close(); rmSync(dataDir, { recursive: true, force: true }); });
+after(() => { server.close(); net.restore(); rmSync(dataDir, { recursive: true, force: true }); });
 
 test('grapefruit triggers the simvastatin label quote', () => {
   const m = checkFoods('Half a grapefruit and some toast', meds);
