@@ -30,9 +30,9 @@ When Maya picks up, the **family line** (a second voice agent) tells her what ha
 - **Her calls.** What she ate, the label quotes, the question for her pharmacist, and how each decision was made.
 - **Her fridge.** Snap the inside of Ruth's fridge. If it looks bare, TypeSafe weighs that together with her recent calls. Apify then finds senior lunch programs and food banks near her, and **her fridge phones Maya**, in its own voice: *"Hi Maya, it's Ruth's fridge. Well, it's Supper Call, the automated helper you set up, speaking for her fridge. I'm looking nearly empty this week…"*
 
-<img src="docs/fridge.png" alt="A fridge check: nearly empty, TypeSafe says tell the family, three places near her from Apify" width="560">
+<img src="docs/fridge.png" alt="A fridge check on Maya's phone: nearly empty, just a lemon; TypeSafe says phone the family; places near her from Apify with Google ratings" width="360">
 
-<sub>Built from a real run: the photo was read on the Sprite, the scores are TypeSafe's, and the places come from a real Apify search near Oakland. The fridge's call to Maya is shown as text here; it has since rung a real phone (see Status). Photo: "Leaving It (Almost) Empty" by cogdogblog, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Leaving_It_(Almost)_Empty_(5862493580).jpg).</sub>
+<sub>A screen recording of a real run on Maya's phone: the photo was read on the Sprite, the scores are TypeSafe's, and the places and their Google ratings come from a real Apify search near Oakland. Then her fridge phoned Maya, and when she asked which place was best rated, it answered from those ratings. Photo: "Empty fridge" by matthew098, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Empty_fridge.jpg).</sub>
 
 ## Why
 
@@ -212,7 +212,7 @@ npm start    # run locally on :8080 (uses the keys in .env directly)
 - **Verified live on the Sprite, with real phone calls:**
   - an ordinary evening call (144 s): mid-call food checks, the **signed webhook**, extraction by the model on the Sprite (8 s), TypeSafe, and memory notes saved;
   - a grapefruit call (139 s): the agent caught her simvastatin warning mid-call, the label rule made it an alert, a Pushover note went out, and the **family line phoned** (104 s), read both labels word for word and answered a follow-up question from the notes;
-  - the **talking fridge phoning** (137 s) after a photo: it named the nearest senior center, listed the other places, and declined to give diet advice;
+  - the **talking fridge phoning** after a photo, twice: it named the nearest senior center, read out its address and phone number, declined to give diet advice, and, when Maya asked which place was best, named the best-rated one from the Google ratings Apify found (Downtown Oakland Senior Center, 4.8 from 56 reviews);
   - every connector, through `doctor`;
   - TypeSafe answers on calls and fridges;
   - an Apify search near Oakland (4 real places, 27–42 s, $0.02–0.03);
