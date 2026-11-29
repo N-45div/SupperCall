@@ -1,14 +1,227 @@
-# SupperCall
+# Supper Call
 
-A nightly phone call that checks what Grandma ate against her own pill bottles, and tells the family only when it matters.
+**An evening phone call for an older adult who lives alone. It asks what she ate, drank and took, checks her answers against the food warnings on her own medicine labels, and tells her family only when it matters. Her fridge can phone them too.**
 
-Built for Fly.io **Hacksgiving** (Nov 2026). It runs on a Fly.io Sprite and uses Sprites connectors for ElevenLabs, Ollama Cloud, TypeSafe AI, Pinecone and Apify, with a Fly Machine waking the Sprite. When something matters, it phones the family; everything else is on the family's page, served by the Sprite.
+Built for Fly.io **Hacksgiving** (Nov 2026). Everything runs on one Fly.io **Sprite** that sleeps between calls, with **Sprites connectors** for ElevenLabs, Ollama, TypeSafe, Pushover, Pinecone and Apify, so no API key lives on the machine.
 
-- **Why:** 1 in 5 adults 65+ has no smartphone, 68% of malnourished older patients didn't know it, and the free NLM drug-interaction API was shut down in 2024. Food and medicine problems compound: cost-related skipping of meds is 6x higher among food-insecure seniors (CDC, 2024).
-- **Safety first:** every drug fact the agent says is a verbatim FDA label quote from [`data/rules.json`](data/rules.json), with a DailyMed link. The model reads quotes aloud; it never makes them up.
+![The family page, with sample data](docs/family-page.jpg)
 
-## Regenerate the food–drug rules
+## What it does
+
+**Every evening, Supper Call phones Ruth.** Any phone works, landline included; she needs no app. A warm voice agent (ElevenLabs + Twilio) asks about breakfast, lunch and supper, what she drank, and whether she took her medicines. When she names a food, the agent checks it against her medicines on the spot. If her simvastatin label warns about grapefruit, it reads her the FDA label line, word for word, and says: "That's a good question for your pharmacist. I've written it down for Maya."
+
+**After the call, the Sprite decides whether Maya, her daughter, should hear about it tonight.**
+
+| What happened | Maya gets |
+|---|---|
+| Ruth mentions chest pain, a fall, trouble breathing… | During the call: "hang up and call 911", then an urgent Pushover alert and a phone call to Maya at once |
+| A food or eating pattern that her own medicine label warns about | A Pushover note quoting the label, and a phone call |
+| TypeSafe is confident it can't wait (she sounded confused, ate almost nothing…) | A Pushover note and a phone call |
+| TypeSafe is unsure | A quiet Pushover note: "worth a look" |
+| Ruth didn't answer, twice | A Pushover note and a phone call |
+| An ordinary day | Nothing tonight; it goes in the weekly report |
+
+When Maya picks up, the **family line** (a second voice agent) tells her what happened and answers her questions, but only from tonight's call notes.
+
+**The family page**, served by the Sprite, is where Maya keeps things up to date:
+- **Her medicines.** Snap the pill bottle. The label is read on the Sprite, the name is checked against RxNorm, and it waits as a draft. Supper Call ignores it until Maya presses Approve.
+- **Her calls.** What she ate, the label quotes, the question for her pharmacist, and how each decision was made.
+- **Her fridge.** Snap the inside of Ruth's fridge. If it looks bare, TypeSafe weighs that together with her recent calls. Apify then finds senior lunch programs and food banks near her, and **her fridge phones Maya**, in its own voice: *"Hi Maya, it's Ruth's fridge. Well, it's Supper Call, the automated helper you set up, speaking for her fridge. I'm looking nearly empty this week…"*
+
+<img src="docs/fridge.png" alt="A fridge check: nearly empty, TypeSafe says tell the family, three places near her from Apify" width="560">
+
+<sub>Built from a real run: the photo was read on the Sprite, the scores are TypeSafe's, and the places come from a real Apify search near Oakland. The fridge's call to Maya is shown as it will appear; it hasn't rung a real phone yet (see Status). Photo: "Leaving It (Almost) Empty" by cogdogblog, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Leaving_It_(Almost)_Empty_(5862493580).jpg).</sub>
+
+## Why
+
+- 68% of malnourished older patients didn't realise they were malnourished ([NCOA](https://www.ncoa.org/article/malnutrition-may-be-hiding-in-plain-sight/)).
+- Among adults 65+, skipping medicines because of cost is six times more common in those who are food insecure ([CDC NCHS, NHSR 209, 2024](https://www.cdc.gov/nchs/data/nhsr/nhsr209.pdf)). Food and medicine problems travel together.
+- The free NLM drug-interaction API was retired on 2 Jan 2024 ([RxNav](https://lhncbc.nlm.nih.gov/RxNav/)). Supper Call instead uses a small, checkable rule set quoted from FDA labels.
+- A phone call reaches people that an app never will.
+
+## How it works
+
+```
+ Fly Machine (curl, always on) ── every 20 min ──▶ Sprite  POST /tick
+                                                     │  her call time yet? (her time zone)
+                                                     ▼
+              ElevenLabs + Twilio voice agent ──────▶ Ruth's phone
+                 │  mid-call tools on the Sprite: check_foods (FDA label rules), raise_red_flag
+                 ▼  post-call webhook (HMAC-signed), or the next tick polls for it
+   Sprite: transcript → Ollama on the Sprite (facts) → 20 FDA label rules → TypeSafe Jev
+                 │
+     ┌───────────┼──────────────────────┬───────────────────────────┐
+  weekly report  Pushover note to Maya   family line phones Maya     (emergency: both at once, mid-call)
+
+ Family page on the Sprite (/?k=<private key>)
+   bottle photo → Ollama on the Sprite → RxNorm → draft → Maya approves
+   fridge photo → Ollama on the Sprite → TypeSafe → Apify places → Pushover + the fridge phones Maya
+```
+
+### What each tool does
+
+| Tool | Used for |
+|---|---|
+| **Fly.io Sprite** | Runs everything: the server, the family page, the mid-call tools, and an open model. It sleeps until a request wakes it, and connectors keep every API key off the machine. |
+| **Fly Machine** | A 256 MB Machine that runs `curl` every 20 minutes to wake the Sprite and let it decide if a call is due (`scripts/schedule.mjs`). |
+| **Ollama** | `gemma4:e2b` runs on the Sprite and reads call transcripts, pill bottles and fridge photos, so they never leave the machine. Ollama Cloud, through the connector, is the fallback. |
+| **TypeSafe (Jev)** | Decides how loudly to tell the family, with calibrated probabilities: after each call (unwell? ate less? lonely?) and for each fridge photo. Hard rules always win over it. |
+| **ElevenLabs + Twilio** | Three voice agents: Supper Call (calls Ruth), the family line (calls Maya), and the fridge (calls Maya, in a different voice). |
+| **Pushover** | Notes on Maya's phone, with the label line and a link to the family page. |
+| **Apify** | A saved Google Maps search task: senior lunch programs and food banks near her. |
+| **Pinecone** | Connected and health-checked. Memory across calls ("last week your soup tasted metallic") is the next step and isn't built yet. |
+| **NLM RxNorm, openFDA / DailyMed** | Brand and misspelled names → generic ingredient; the label text the rules quote. |
+
+## Safety rules
+
+- **The model never states a drug fact.** Every one comes from [`data/rules.json`](data/rules.json): 20 rules covering 20 common medicines, each quoting its FDA label word for word, with a DailyMed link. The agent may read a quote aloud; it never makes one up.
+- **No dose advice, ever.** It never says to stop, skip, change or double a dose. Medicine questions are "for your pharmacist", written down for the family.
+- **Red flags win.** Chest pain, a fall, trouble breathing, new confusion and similar → "hang up and call 911", and the family is told at once. The agent only says "I'm letting Maya know" when that is actually set up.
+- **Honest about what it is.** Every call opens with "the automated helper your family set up"; the fridge says it is Supper Call speaking for the fridge.
+- **Nothing new is used until a person approves it.** A medicine read from a photo is a draft until the family presses Approve.
+- **Hard rules are code; the model only judges the soft cases.** A label warning always reaches the family; TypeSafe decides only what the rules can't see.
+
+## Privacy and security
+
+- **No API keys on the Sprite.** They are stored once as Sprites connectors (`scripts/connect.mjs`), and Fly adds them to requests at the gateway.
+- **Transcripts, bottle photos and fridge photos are read by the model on the Sprite.**
+- **The family page needs a private key.** Mid-call tools need a shared token, `/tick` needs its own token, and post-call webhooks must carry a valid HMAC signature.
+- **Her data stays on the Sprite's disk** as JSON files, git-ignored: her profile, calls and photos.
+
+## Set it up
+
+You need Node 22+, the [`sprite` CLI](https://sprites.dev), a Fly.io account with Sprites, and an ElevenLabs account with a Twilio number imported (Agents → Phone Numbers).
+
+**1. Keys.** Put them in a git-ignored `.env` on your laptop:
 
 ```bash
-npm run rules   # fetches FDA labels from openFDA, writes data/rules.json
+SPRITES_TOKEN=...        # Sprites org token (to create connectors)
+FLY_API_TOKEN=...        # for the tick Machine
+ELEVENLABS_API_KEY=...
+TYPESAFE_API_KEY=...
+PUSHOVER_APP_TOKEN=...
+APIFY_TOKEN=...
+OLLAMA_API_KEY=...       # optional: cloud fallback
+PINECONE_API_KEY=...     # optional
 ```
+
+**2. Turn the keys into Sprites connectors.** They are granted only to Sprites whose name starts with `supper-call`:
+
+```bash
+node scripts/connect.mjs
+```
+
+**3. Create the Sprite and run the server as a Sprite service** (restarted whenever the Sprite wakes):
+
+```bash
+sprite create supper-call-app --skip-console
+sprite use supper-call-app
+sprite exec -- bash -c 'git clone https://github.com/N-45div/SupperCall.git ~/supper-call'
+sprite exec -- bash -c 'cd ~/supper-call && sprite-env services create supper-call --cmd /.sprite/bin/node --args src/server.js --dir /home/sprite/supper-call --http-port 8080'
+sprite config update --url-auth public   # ElevenLabs and the family must reach it; every route checks its own key
+sprite info                              # shows the URL
+```
+
+(In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` before `sprite exec` so `/home/...` paths aren't rewritten.)
+
+**4. The open model on the Sprite** (optional, about 6 GB):
+
+```bash
+sprite exec -- bash -c 'cd ~/supper-call && bash scripts/setup-ollama.sh'
+```
+
+**5. The voice agents.** Creates Supper Call, the family line, the fridge and the mid-call tools, and prints the family page link:
+
+```bash
+sprite exec -- bash -c 'cd ~/supper-call && node scripts/setup-agent.mjs --url https://<your-sprite-url>'
+```
+
+The connector doesn't allow ElevenLabs workspace endpoints, so the post-call webhook may need to be added by hand: ElevenLabs → Settings → Webhooks (HMAC), pointing at `https://<your-sprite-url>/webhooks/elevenlabs`. Save its secret as `webhook_secret` in the Sprite's `data/runtime.json`. Until then, the next tick polls ElevenLabs for finished calls instead.
+
+**6. The Apify search task.** The connector can run saved tasks but not create them, so save it once from your laptop:
+
+```bash
+node scripts/setup-apify.mjs
+```
+
+**7. The tick Machine that wakes the Sprite:**
+
+```bash
+npm run schedule
+```
+
+**8. About Ruth.** Open the family page, then Settings: Ruth's phone, your phone, the call time, and her area. Her name, your name, her time zone, the emergency number and your Pushover user key (`pushover_user`) live in `data/profile.json` on the Sprite, seeded from [`data/profile.example.json`](data/profile.example.json).
+
+**9. Check everything from the Sprite, then place a test call:**
+
+```bash
+sprite exec -- bash -c 'cd ~/supper-call && node scripts/doctor.mjs'
+sprite exec -- bash -c 'cd ~/supper-call && node scripts/call.mjs --to +15551234567'
+```
+
+To ship changes later, push to GitHub and run `npm run deploy`. The Sprite pulls and restarts.
+
+## Scripts
+
+| Script | Where | What it does |
+|---|---|---|
+| `scripts/connect.mjs` | laptop | `.env` keys → Sprites connectors |
+| `scripts/setup-ollama.sh` | Sprite | Ollama + `gemma4:e2b-it-qat` as a Sprite service |
+| `scripts/setup-agent.mjs` | Sprite | The three voice agents, the mid-call tools, the webhook, the private keys |
+| `scripts/setup-apify.mjs` | laptop | The Apify senior-meals search task |
+| `scripts/schedule.mjs` | laptop | The Fly Machine that pings `/tick` |
+| `scripts/doctor.mjs` | Sprite | One cheap, read-only check per connector |
+| `scripts/call.mjs` | Sprite | Place a call now, and wait for the result |
+| `scripts/report.mjs` | Sprite | Write this week's report now |
+| `scripts/build-rules.mjs` | anywhere | Rebuild `data/rules.json` from openFDA labels (`npm run rules`) |
+| `scripts/deploy.mjs` | laptop | Pull the latest commit on the Sprite and restart (`npm run deploy`) |
+
+## Code
+
+No dependencies: plain Node 22.
+
+| File | |
+|---|---|
+| `src/server.js` | HTTP routes: mid-call tools, webhook, tick, the family page's forms and photo uploads |
+| `src/page.js` | The family page (HTML and CSS, phone first, light and dark) |
+| `src/agent.js` | The three voice agents' prompts and config |
+| `src/rules.js`, `data/rules.json` | The FDA label rules and the food matcher |
+| `src/extract.js`, `src/ollama.js` | Transcript → facts; Ollama on the Sprite first, cloud second |
+| `src/gate.js` | Hard rules + TypeSafe Jev → emergency / alert / review / weekly |
+| `src/pipeline.js` | After each call: extract → rules → gate → tell the family |
+| `src/notify.js`, `src/family.js` | Pushover notes; phone calls to the family |
+| `src/meds.js` | Bottle photo → RxNorm → draft → approve |
+| `src/fridge.js`, `src/places.js` | The talking fridge; the Apify search |
+| `src/calls.js` | Placing her call; a finished conversation → a call record |
+| `src/schedule.js`, `src/report.js` | The tick (call time, retry, no answer twice); the weekly report |
+| `src/lib/connectors.js` | One way to call every API: the Sprites gateway on the Sprite, direct keys on a laptop |
+
+```bash
+npm test     # 34 tests; every API is stubbed, nothing touches the network
+npm start    # run locally on :8080 (uses the keys in .env directly)
+```
+
+## Status (Nov 29)
+
+- **Verified live on the Sprite:**
+  - every connector, through `doctor`;
+  - TypeSafe answers on calls and fridges;
+  - an Apify search near Oakland (4 real places, 27–42 s, $0.02–0.03);
+  - a Pushover note received on a phone;
+  - bottle photo → RxNorm on the local model (~11 s);
+  - transcript extraction on the local model (~8 s once loaded);
+  - a real fridge photo end to end (read → TypeSafe 89% → Apify → Pushover).
+- **Not yet verified:**
+  - a real evening call end to end, including the webhook signature;
+  - the family line and the fridge ringing a real phone.
+- **Not built:**
+  - Pinecone memory across calls.
+- **Limits:**
+  - the rules cover 20 US medicines, and are not a full interaction checker;
+  - the small model on the Sprite can miss soft signals ("lonely"), which TypeSafe still reads in the full transcript.
+
+**Not medical advice.** Supper Call writes down questions for a pharmacist or doctor; it doesn't answer them.
+
+## License
+
+MIT
