@@ -1,7 +1,7 @@
 // Transcript → structured intake (meals, fluids, medicines, mood), via Ollama.
 // ElevenLabs' own post-call data collection is the fallback when Ollama isn't
 // connected or fails, so a call is never lost for want of a model.
-import { chatJson, TEXT_MODEL } from './ollama.js';
+import { chatJson } from './ollama.js';
 
 const SYSTEM = `You read transcripts of an evening check-in phone call with an older adult.
 Record only what she actually said. Never guess, never add medical advice.
@@ -47,7 +47,7 @@ export const transcriptText = (turns, elderName = 'Her') =>
 export async function extractIntake(transcript, { elderName, meds = [] } = {}) {
   const text = transcriptText(transcript, elderName);
   const intake = await chatJson({
-    model: TEXT_MODEL,
+    kind: 'text',
     system: SYSTEM,
     prompt: `Her medicines: ${meds.map((m) => m.name).join(', ') || 'unknown'}.\n\nTranscript:\n${text}\n\nReturn JSON in exactly this shape:\n${SHAPE}\n\n${RULES}`,
     validate: validateIntake,

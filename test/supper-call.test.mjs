@@ -9,6 +9,7 @@ import path from 'node:path';
 // Isolated data dir so tests never touch real call records.
 const dataDir = mkdtempSync(path.join(os.tmpdir(), 'supper-call-test-'));
 process.env.DATA_DIR = dataDir;
+process.env.OLLAMA_LOCAL_URL = ''; // never use an Ollama running on this machine
 const TOKEN = 'test-tool-token';
 const SECRET = 'test-webhook-secret';
 const STATUS_KEY = 'test-status-key';

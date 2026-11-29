@@ -13,7 +13,7 @@ const dataDir = tempDataDir({
   },
   'runtime.json': { status_key: KEY },
 });
-Object.assign(process.env, { OLLAMA_API_KEY: 'test' });
+Object.assign(process.env, { OLLAMA_API_KEY: 'test', OLLAMA_LOCAL_URL: '' });
 
 const net = stubFetch();
 const { draftMedicine, draftFromPhoto, approveMedicine, removeMedicine, whenFromDirections, watchList } = await import('../src/meds.js');

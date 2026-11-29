@@ -13,7 +13,8 @@ const dataDir = tempDataDir({
   'runtime.json': { agent_id: 'agent_x', family_agent_id: 'agent_family', phone_number_id: 'pn_x', public_url: 'https://supper.example', status_key: 'sk' },
 });
 // Direct mode with fake keys; the stub answers instead of the real APIs.
-Object.assign(process.env, { OLLAMA_API_KEY: 'test', TYPESAFE_API_KEY: 'test', ELEVENLABS_API_KEY: 'test' });
+// No Ollama on this machine unless a test says so.
+Object.assign(process.env, { OLLAMA_API_KEY: 'test', TYPESAFE_API_KEY: 'test', ELEVENLABS_API_KEY: 'test', OLLAMA_LOCAL_URL: '' });
 
 const net = stubFetch();
 const { parseJsonReply } = await import('../src/ollama.js');
@@ -125,6 +126,23 @@ test('a call goes through Ollama, the label rules, Jev and one family call', asy
 
   await processCall(conversation('conv_p1'));
   assert.equal(familyCalls().length, 1, 'a re-delivered webhook does not call the family twice');
+});
+
+test('the model on the Sprite is used first, and nothing goes to the cloud', async () => {
+  process.env.OLLAMA_LOCAL_URL = 'http://ollama.sprite.test:11434';
+  try {
+    net.on('ollama.sprite.test:11434/api/tags', { models: [{ name: 'gemma4:e2b-it-qat' }] });
+    net.on('ollama.sprite.test:11434/api/chat', { message: { role: 'assistant', content: OLLAMA_REPLY } });
+    const call = await processCall(conversation('conv_local'));
+    assert.equal(call.steps.extract.by, 'ollama');
+    assert.equal(call.steps.extract.model, 'gemma4:e2b-it-qat on the Sprite');
+    assert.equal(call.facts.fluids_cups, 3);
+    const [chat] = net.to('ollama.sprite.test').filter((c) => c.path === '/api/chat');
+    assert.equal(chat.body.model, 'gemma4:e2b-it-qat');
+    assert.equal(net.to('ollama.com').length, 0, 'her transcript stays on the Sprite');
+  } finally {
+    process.env.OLLAMA_LOCAL_URL = '';
+  }
 });
 
 test('bad model output falls back to the ElevenLabs fields', async () => {

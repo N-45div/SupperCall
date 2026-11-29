@@ -9,6 +9,7 @@ import { config, IS_SPRITE } from './lib/env.js';
 import { runtime, profile, saveCall, listCalls, logEvent, readJson } from './lib/store.js';
 import { connectorStatus } from './lib/connectors.js';
 import { checkFoods, ruleCount } from './rules.js';
+import { localReady, LOCAL_MODEL } from './ollama.js';
 import { processCall } from './pipeline.js';
 import { tick } from './schedule.js';
 import { callFamily, callNotes, familyMessage } from './family.js';
@@ -299,7 +300,7 @@ blockquote.alert{border-color:#c33;background:#fdecec}.red{color:#c33}
 <small>Awake since ${esc(startedAt.toISOString())} · ${IS_SPRITE ? 'running on a Fly.io Sprite' : 'running locally'} · ${ruleCount} FDA label rules loaded</small>
 <p>Calling ${esc(p.elder_name)} daily at ${esc(p.call_time)} (${esc(p.timezone)})${p.paused ? ' · <b>paused</b>' : ''}${p.phone ? '' : ' · <b>no phone number yet</b>'}. ${line}
 ${s.last_action ? `<br>Last tick ${esc(s.last_tick)}: ${esc(s.last_action)}.` : ''} <a href="/report?k=${esc(key)}">This week's report</a></p>
-<p class="conns">Connectors: ${PROVIDERS.map((x) => `<span class="${conns[x] ? '' : 'off'}">${esc(x)}</span>`).join('')}</p>
+<p class="conns">Connectors: ${PROVIDERS.map((x) => `<span class="${conns[x] ? '' : 'off'}">${esc(x)}</span>`).join('')} · On the Sprite: <span class="${await localReady() ? '' : 'off'}">${esc(LOCAL_MODEL)}</span></p>
 <h2>Calls</h2>
 ${rows}
 ${medsSection(p, key, msg)}`, 'text/html; charset=utf-8');

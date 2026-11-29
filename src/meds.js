@@ -6,7 +6,7 @@
 // The result is a draft listing what her labels say to watch, and nothing is
 // used on a call until a family member approves it.
 import { profile, writeJson, logEvent } from './lib/store.js';
-import { chatJson, VISION_MODEL } from './ollama.js';
+import { chatJson } from './ollama.js';
 import { rulesFor } from './rules.js';
 
 const BOTTLE_PROMPT = `This is a photo of a prescription or pharmacy medicine label, taken by a family member.
@@ -25,7 +25,7 @@ export function validateBottle(x) {
 }
 
 export async function readBottle(image) {
-  return chatJson({ model: VISION_MODEL, prompt: BOTTLE_PROMPT, images: [image.toString('base64')], validate: validateBottle });
+  return chatJson({ kind: 'vision', prompt: BOTTLE_PROMPT, images: [image.toString('base64')], validate: validateBottle });
 }
 
 // Brand or misspelled name → generic ingredient, via RxNav (free, no key).

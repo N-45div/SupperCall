@@ -9,7 +9,7 @@ import { extractIntake, mergeFacts, transcriptText } from './extract.js';
 import { checkFoods, checkIntake } from './rules.js';
 import { askJev, decide, jevState } from './gate.js';
 import { callFamily, callNotes, familyMessage, CALL_FOR } from './family.js';
-import { TEXT_MODEL } from './ollama.js';
+import { ollamaTarget, describeTarget } from './ollama.js';
 
 const timed = async (fn) => { const t = Date.now(); const value = await fn(); return [value, Date.now() - t]; };
 const dedupe = (list) => [...new Map(list.map((f) => [f.rule_id, f])).values()];
@@ -36,17 +36,19 @@ async function run(d, extra) {
   }
   const steps = {};
 
-  // 1. Extraction: Ollama reads the transcript; ElevenLabs' fields are the fallback.
+  // 1. Extraction: Ollama (on the Sprite, or the cloud) reads the transcript;
+  //    ElevenLabs' fields are the fallback.
   let facts = call.facts;
-  if (await connected('ollama')) {
+  const target = await ollamaTarget('text');
+  if (target) {
     try {
       const [x, ms] = await timed(() => extractIntake(call.transcript, { elderName: p.elder_name, meds: p.meds }));
       facts = mergeFacts(call.facts, x);
-      steps.extract = { by: 'ollama', model: TEXT_MODEL, ms };
+      steps.extract = { by: 'ollama', model: describeTarget(target), ms };
     } catch (err) {
       steps.extract = { by: 'elevenlabs', error: err.message.slice(0, 200) };
     }
-  } else steps.extract = { by: 'elevenlabs', note: 'Ollama connector not added' };
+  } else steps.extract = { by: 'elevenlabs', note: 'no Ollama on the Sprite and no Ollama connector' };
 
   // 2. Rules: deterministic, every fact quoted from her own labels.
   const findings = dedupe([

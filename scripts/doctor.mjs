@@ -4,7 +4,7 @@
 //   sprite exec -- bash -c 'cd ~/supper-call && node scripts/doctor.mjs'
 import { api, connected, connectorMode } from '../src/lib/connectors.js';
 import { profile, runtime } from '../src/lib/store.js';
-import { TEXT_MODEL, VISION_MODEL } from '../src/ollama.js';
+import { TEXT_MODEL, VISION_MODEL, LOCAL_MODEL, localReady } from '../src/ollama.js';
 
 const p = profile();
 const rt = runtime.get();
@@ -15,7 +15,7 @@ const CHECKS = {
     return `agent "${agent}"; ${line ? `family line "${line}"` : 'no family line yet (scripts/setup-agent.mjs)'}; `
       + `family phone ${p.family_phone ? 'set' : 'not set ("family_phone" in the profile)'}`;
   },
-  ollama: async () => {
+  ollama: async () => { // Ollama Cloud, through the connector
     const names = (await api('ollama', '/api/tags')).models.map((m) => m.name);
     const missing = [TEXT_MODEL, VISION_MODEL].filter((m) => !names.includes(m));
     return missing.length ? `reachable, but missing models: ${missing.join(', ')}` : `${TEXT_MODEL} and ${VISION_MODEL} available`;
@@ -33,6 +33,7 @@ const CHECKS = {
   },
 };
 
+console.log(`${(await localReady()) ? '✓' : '○'} ${'ollama'.padEnd(10)} ${LOCAL_MODEL} on the Sprite: ${(await localReady()) ? 'ready (used first)' : 'not running'}`);
 for (const [provider, check] of Object.entries(CHECKS)) {
   if (!(await connected(provider))) { console.log(`○ ${provider.padEnd(10)} not connected`); continue; }
   try {
