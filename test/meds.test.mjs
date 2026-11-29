@@ -16,7 +16,7 @@ const dataDir = tempDataDir({
 Object.assign(process.env, { OLLAMA_API_KEY: 'test' });
 
 const net = stubFetch();
-const { draftMedicine, draftFromPhoto, approveMedicine, removeMedicine, whenFromDirections } = await import('../src/meds.js');
+const { draftMedicine, draftFromPhoto, approveMedicine, removeMedicine, whenFromDirections, watchList } = await import('../src/meds.js');
 const { checkFoods } = await import('../src/rules.js');
 const { buildReport, weekOf } = await import('../src/report.js');
 const { profile } = await import('../src/lib/store.js');
@@ -51,6 +51,7 @@ test('a typed brand name becomes a draft, used on calls only once approved', asy
   assert.equal(checkFoods('half a grapefruit', profile().meds).length, 0, 'a draft is never used on a call');
   approveMedicine('simvastatin');
   assert.equal(checkFoods('half a grapefruit', profile().meds)[0].drug, 'simvastatin');
+  assert.deepEqual(watchList('glipizide').map((w) => w.listens_for), ['eating very little']);
   removeMedicine('simvastatin');
   assert.equal(med('simvastatin'), undefined);
   assert.equal(med('lisinopril').approved, true, 'other medicines are untouched');

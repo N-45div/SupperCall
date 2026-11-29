@@ -45,8 +45,9 @@ export function whenFromDirections(d = '') {
 }
 
 // What Supper Call will listen for on her calls, for one medicine.
+const PATTERN = { low_food: 'eating very little', low_fluids: 'drinking very little' };
 export const watchList = (name) => rulesFor(name).map((r) => ({
-  listens_for: r.kind === 'food' ? r.foods.slice(0, 4).join(', ') : r.pattern.replace('_', ' '),
+  listens_for: r.kind === 'food' ? r.foods.slice(0, 4).join(', ') : PATTERN[r.pattern] || r.pattern,
   quote: r.label.quote,
   url: r.label.url,
 }));
