@@ -4,6 +4,7 @@
 //
 //   node scripts/connect.mjs                 every provider whose key is in .env
 //   node scripts/connect.mjs ollama typesafe just these
+//   node scripts/connect.mjs --replace elevenlabs   swap in a new key (e.g. another account)
 import '../src/lib/env.js';
 
 const KEYS = {
@@ -26,13 +27,22 @@ const sprites = async (method, path, body) => {
   return { ok: res.ok, status: res.status, data: text ? JSON.parse(text) : null };
 };
 
-const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(KEYS);
+const argv = process.argv.slice(2);
+const replace = argv.includes('--replace');
+const named = argv.filter((a) => a !== '--replace');
+const wanted = named.length ? named : Object.keys(KEYS);
 for (const provider of wanted) {
   const key = process.env[KEYS[provider]];
   if (!KEYS[provider]) { console.log(`- ${provider}: not one of ${Object.keys(KEYS).join(', ')}`); continue; }
   if (!key) { console.log(`- ${provider}: skipped, ${KEYS[provider]} is not in .env`); continue; }
   const existing = await sprites('GET', `/v1/oauth/connections?provider=${provider}`);
-  if (existing.data?.connections?.length) { console.log(`- ${provider}: already connected`); continue; }
+  const old = existing.data?.connections || [];
+  if (old.length && !replace) { console.log(`- ${provider}: already connected (--replace to swap the key)`); continue; }
+  for (const c of old) {
+    const d = await sprites('DELETE', `/v1/oauth/connections/${c.id}`);
+    if (!d.ok) { console.log(`✗ ${provider}: could not remove the old connection (HTTP ${d.status})`); process.exit(1); }
+    console.log(`- ${provider}: old connection removed`);
+  }
   const r = await sprites('POST', '/v1/oauth/connections/api_key', {
     provider,
     api_key: key,
