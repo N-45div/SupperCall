@@ -81,7 +81,8 @@ test('the gate: hard rules win, Jev decides the soft cases', () => {
   assert.equal(decide({ jev: jev(0.9, 1.8) }).by, 'TypeSafe Jev');
   assert.equal(decide({ jev: jev(0.9, 1.8) }).level, 'alert');
   assert.equal(decide({ jev: jev(0.5, 1) }).level, 'review');
-  assert.equal(decide({ jev: jev(0.1, 0.2, 0.3) }).level, 'review', 'low confidence → a human reads it');
+  assert.equal(decide({ jev: jev(0.3, 0.2, 0.3) }).level, 'review', 'leaning toward telling, and unsure → a human reads it');
+  assert.equal(decide({ jev: jev(0.13, 0.2, 0.22) }).level, 'weekly', 'an ordinary day stays quiet even when Jev is unsure of the timing (a real call)');
   assert.equal(decide({ jev: jev(0.1, 0.2) }).level, 'weekly');
   assert.equal(decide({ facts: { appetite: 'poor' } }).level, 'review', 'no Jev: soft signals get a human read');
   assert.equal(decide({}).level, 'weekly');

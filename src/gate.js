@@ -73,7 +73,10 @@ export function decide({ facts = {}, findings = [], redFlag = false, jev = null 
     const conf = a.follow_up?.confidence ?? 1;
     if (labelAlerts.length) return { level: 'alert', by: 'FDA label rule', reasons: [...reasons, ...flags], tonight };
     if (tonight >= 0.75 && (a.follow_up?.score ?? 2) >= 1.5) return { level: 'alert', by: 'TypeSafe Jev', reasons: [`tell family tonight (${pct(tonight)})`, ...flags], tonight };
-    if (tonight >= 0.4 || conf < 0.5) return { level: 'review', by: 'TypeSafe Jev', reasons: [`unsure: tell family tonight ${pct(tonight)}, confidence ${pct(conf)}`, ...flags], tonight };
+    // Low confidence alone isn't a reason to buzz the family: on a real,
+    // ordinary call Jev said 13% with 22% confidence about how soon to follow
+    // up. It only tips a call that already leans toward telling them.
+    if (tonight >= 0.4 || (conf < 0.5 && tonight >= 0.25)) return { level: 'review', by: 'TypeSafe Jev', reasons: [`unsure: tell family tonight ${pct(tonight)}, confidence ${pct(conf)}`, ...flags], tonight };
     return { level: 'weekly', by: 'TypeSafe Jev', reasons: [`ordinary day (tell tonight ${pct(tonight)})`], tonight };
   }
   // No Jev: label rules decide, and anything soft gets a human read.
