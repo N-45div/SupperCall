@@ -18,6 +18,7 @@ import { draftMedicine, draftFromPhoto, approveMedicine, removeMedicine } from '
 import { weeklyReportHook, weekOf } from './report.js';
 import { localNow } from './schedule.js';
 import { startCheck, finishCheck, getCheck, listChecks, photoPath } from './fridge.js';
+import { recall } from './memory.js';
 import { renderPage, STAGE } from './page.js';
 import { readFileSync, existsSync } from 'node:fs';
 
@@ -86,6 +87,29 @@ async function checkFoodsTool(req, res) {
   return send(res, 200, matches.length
     ? { matches: matches.map(({ drug, say, pharmacist_question }) => ({ drug, say, pharmacist_question })) }
     : { matches: [], message: 'No warnings on her medicine labels for these foods.' });
+}
+
+// What did she say about this on earlier calls? Searched by meaning in Pinecone.
+async function recallTool(req, res) {
+  if (!toolAuthorized(req)) return send(res, 401, { error: 'unauthorized' });
+  const body = parseJson(await readBody(req)) || {};
+  const topic = String(body.topic || '').slice(0, 200).trim();
+  if (!topic) return send(res, 400, { error: 'topic required' });
+  let memories = [];
+  try {
+    memories = await recall(topic, { exclude: body.conversation_id });
+  } catch (err) {
+    logEvent('tool.recall_failed', { status: err.status, message: err.message.slice(0, 200) });
+    return send(res, 200, { memories: [], message: "Memory isn't available right now. Carry on without it." });
+  }
+  logEvent('tool.recall', { conversation_id: body.conversation_id, topic, found: memories.length });
+  if (body.conversation_id && memories.length) {
+    const prev = readJson(`calls/${body.conversation_id}.json`);
+    saveCall(body.conversation_id, { recalled: [...(prev?.recalled || []), { topic, memories }] });
+  }
+  return send(res, 200, memories.length
+    ? { memories }
+    : { memories: [], message: 'Nothing about that from earlier calls.' });
 }
 
 async function redFlagTool(req, res) {
@@ -300,6 +324,7 @@ const routes = {
   'GET /healthz': (req, res) => send(res, 200, { ok: true, awake_since: startedAt.toISOString(), sprite: IS_SPRITE }),
   'POST /tools/check-foods': checkFoodsTool,
   'POST /tools/red-flag': redFlagTool,
+  'POST /tools/recall': recallTool,
   'POST /webhooks/elevenlabs': elevenLabsWebhook,
   'POST /tick': tickRoute,
 };

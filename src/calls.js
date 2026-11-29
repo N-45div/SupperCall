@@ -5,6 +5,7 @@ import { api } from './lib/connectors.js';
 import { profile, runtime, saveCall, logEvent } from './lib/store.js';
 import { checkFoods, checkIntake } from './rules.js';
 import { dynamicVariables } from './agent.js';
+import { followUps } from './memory.js';
 
 // Flatten data_collection_results ({ key: { value, rationale } }) into { key: value }.
 export function collected(analysis = {}) {
@@ -53,7 +54,7 @@ export async function placeCall(to, { reason = 'manual' } = {}) {
       agent_id: rt.agent_id,
       agent_phone_number_id: rt.phone_number_id,
       to_number: to,
-      conversation_initiation_client_data: { dynamic_variables: dynamicVariables(profile()) },
+      conversation_initiation_client_data: { dynamic_variables: { ...dynamicVariables(profile()), memories: await followUps() } },
     },
   });
   if (!r?.success || !r.conversation_id) throw new Error(`Call not placed: ${r?.message || JSON.stringify(r)}`);

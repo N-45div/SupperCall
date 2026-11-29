@@ -6,6 +6,7 @@ import { api, connected, connectorMode } from '../src/lib/connectors.js';
 import { profile, runtime } from '../src/lib/store.js';
 import { TEXT_MODEL, VISION_MODEL, LOCAL_MODEL, localReady } from '../src/ollama.js';
 import { APIFY_TASK } from '../src/places.js';
+import { INDEX, memoryStats } from '../src/memory.js';
 
 const p = profile();
 const rt = runtime.get();
@@ -29,7 +30,15 @@ const CHECKS = {
     await api('pushover', '/1/users/validate.json', { method: 'POST', body: { user: p.pushover_user } });
     return 'family user key is valid';
   },
-  pinecone: async () => `${(await api('pinecone', '/indexes', { headers: { 'X-Pinecone-Api-Version': '2026-07' } })).indexes?.length ?? 0} index(es)`,
+  pinecone: async () => {
+    try {
+      const m = await memoryStats();
+      return `memory index "${INDEX}" ${m.ready ? 'ready' : 'not ready'} (${m.model}), ${m.notes} notes`;
+    } catch (err) {
+      if (err.status === 404) return `reachable; the memory index "${INDEX}" is created after the first call`;
+      throw err;
+    }
+  },
   // The Apify connector runs saved tasks and reads runs and datasets. The
   // fridge's task is saved once from the laptop (scripts/setup-apify.mjs).
   apify: async () => {

@@ -17,6 +17,7 @@ import { askJev, pct } from './gate.js';
 import { findMeals } from './places.js';
 import { callFamily } from './family.js';
 import { push, statusLink } from './notify.js';
+import { saveNotes, notesFromFridge } from './memory.js';
 
 export const FULLNESS = ['empty', 'nearly empty', 'half full', 'well stocked'];
 
@@ -266,6 +267,7 @@ async function runFinish(id, p = profile()) {
   steps.notify = decision.level === 'fine'
     ? { by: 'none', note: 'nothing to tell' }
     : { by: told.join(' + ') || 'none', ...(missed.length ? { note: missed.join('; ') } : {}) };
+  steps.memory = await saveNotes(notesFromFridge(check, p), p);
   check = saveCheck(id, { push: pushed, alert, steps, stage: 'done', done: true, done_at: new Date().toISOString() });
   logEvent('fridge.checked', { id, level: decision.level, by: decision.by, places: places?.places?.length ?? 0, told });
   return check;

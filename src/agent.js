@@ -1,5 +1,5 @@
 // The Supper Call voice agent: prompt, opening line, what to extract from each
-// call, and the two tools it may use mid-call. Pure config, no API calls.
+// call, and the tools it may use mid-call. Pure config, no API calls.
 
 export const AGENT_NAME = 'Supper Call';
 
@@ -25,6 +25,10 @@ Emergencies:
 
 Things {{family_name}} told you, which you may mention warmly if they fit: {{recent_notes}}
 
+Memory of earlier calls:
+- Worth a gentle follow-up from recent calls: {{memories}}. If one fits, ask about it once, early on, e.g. "Last Tuesday you said your knee hurt. How is it today?"
+- When she mentions a pain, a worry, a person, a place, or a food that may have come up before, call the recall tool with a few words about it. If it finds something, you may mention it naturally. Never repeat anything about medicines from memory.
+
 To finish: say in one sentence what you'll pass on to {{family_name}}, thank her, and say goodnight.`;
 
 export const FIRST_MESSAGE =
@@ -37,6 +41,7 @@ export const PLACEHOLDERS = {
   med_list: 'simvastatin 20 mg in the evening',
   emergency_number: '911',
   recent_notes: 'none',
+  memories: 'none',
 };
 
 // Structured fields ElevenLabs extracts after every call.
@@ -76,6 +81,25 @@ export function tools(baseUrl, token) {
           required: ['foods'],
           properties: {
             foods: { type: 'string', description: 'The foods and drinks she just mentioned, as she said them.' },
+            conversation_id: { type: 'string', dynamic_variable: 'system__conversation_id' },
+          },
+        },
+      },
+    },
+    recall: {
+      type: 'webhook',
+      name: 'recall',
+      description: 'Look up what she said about something on earlier calls. Use it when she mentions a pain, a worry, a person, a place, or a food that may have come up before.',
+      response_timeout_secs: 8,
+      api_schema: {
+        url: `${baseUrl}/tools/recall`,
+        method: 'POST',
+        request_headers: headers,
+        request_body_schema: {
+          type: 'object',
+          required: ['topic'],
+          properties: {
+            topic: { type: 'string', description: 'A few words about what she just mentioned, e.g. "knee pain" or "her neighbour Joan".' },
             conversation_id: { type: 'string', dynamic_variable: 'system__conversation_id' },
           },
         },

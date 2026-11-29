@@ -1,6 +1,6 @@
 // After every call: transcript → Ollama extraction → FDA label rules →
-// TypeSafe gate → Pushover and a phone call to the family. Each step that
-// can't run (connector not added, provider down) falls back and says so on
+// TypeSafe gate → Pushover and a phone call to the family → memory (Pinecone).
+// Each step that can't run (connector not added, provider down) falls back and says so on
 // the call record; nothing is lost.
 import { api, connected } from './lib/connectors.js';
 import { profile, readJson, saveCall, logEvent } from './lib/store.js';
@@ -11,6 +11,7 @@ import { askJev, decide, jevState } from './gate.js';
 import { callFamily, callNotes, familyMessage, CALL_FOR } from './family.js';
 import { push as sendPush, alertFor } from './notify.js';
 import { ollamaTarget, describeTarget } from './ollama.js';
+import { saveNotes, notesFromCall } from './memory.js';
 
 const timed = async (fn) => { const t = Date.now(); const value = await fn(); return [value, Date.now() - t]; };
 const dedupe = (list) => [...new Map(list.map((f) => [f.rule_id, f])).values()];
@@ -93,6 +94,10 @@ async function run(d, extra) {
   steps.notify = decision.level === 'weekly'
     ? { by: 'none', note: 'weekly report' }
     : { by: told.join(' + ') || 'none', ...(missed.length ? { note: missed.join('; ') } : {}) };
+
+  // 5. Remember her day for the next calls (Pinecone). After the family is told,
+  //    so memory never delays an alert.
+  steps.memory = await saveNotes(notesFromCall({ ...call, facts }, p), p);
 
   call = saveCall(id, { outcome: 'completed', facts, findings, jev, decision, push, alert, steps, processed_at: new Date().toISOString() });
   logEvent('call.processed', { conversation_id: id, level: decision.level, by: decision.by, alerted: Boolean(alert?.sent || push?.sent), findings: findings.map((f) => f.rule_id) });

@@ -93,6 +93,7 @@ function callCard(c, p, open) {
     ${f.concerns ? `<p class="said">“${esc(f.concerns)}”</p>` : ''}
     ${c.red_flag?.what_she_said ? `<p class="said bad">“${esc(c.red_flag.what_she_said)}”</p>` : ''}
     ${(c.findings || []).map((x) => `<div class="label-quote ${esc(x.severity)}"><div class="row"><b>${esc(x.drug)} + ${esc(x.trigger)}</b><a href="${esc(x.label_url)}" target="_blank" rel="noopener">FDA label</a></div><q>${esc(x.label_quote)}</q>${x.pharmacist_question ? `<p class="small"><b>Ask her pharmacist:</b> ${esc(x.pharmacist_question)}</p>` : ''}</div>`).join('')}
+    ${c.recalled?.length ? `<p class="small remembered">${icon('clock', 14)} Remembered from earlier calls: ${c.recalled.map((r) => `<b>${esc(r.topic)}</b> <span class="muted">(${esc(r.memories.map((m) => m.when.replace(/ \(.*\)$/, '')).join(', '))})</span>`).join(' · ')}</p>` : ''}
     ${toldLine(c, p.family_name)}
     ${how ? `<details class="how"${open ? ' open' : ''}><summary>How Supper Call decided${d ? ` · ${esc(d.by)}` : ''}</summary>${d ? `<p class="small muted">${esc(d.reasons.join('; '))}</p>` : ''}${c.jev?.answers ? `<p class="small"><b>TypeSafe Jev</b> ${esc(c.jev.model || '')}</p>${bars(c.jev.answers)}` : ''}${c.steps ? `<ul class="steps">${steps(c.steps)}</ul>` : ''}</details>` : ''}
   </article>`;
@@ -315,7 +316,7 @@ p:empty{display:none}.muted{color:var(--muted)}.small{font-size:14px}.warn-text{
 .said{border-left:3px solid var(--line);padding-left:10px;font-style:italic;margin:8px 0}.said.bad{border-color:var(--bad)}
 .label-quote{border-radius:12px;padding:10px 12px;margin:10px 0;background:var(--warn-soft)}.label-quote.alert{background:var(--bad-soft)}
 .label-quote .row{justify-content:space-between}.label-quote q{display:block;margin-top:4px;font-family:ui-serif,Georgia,serif}.label-quote p{margin:6px 0 0}
-.told{display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:var(--ok);font-size:14px;margin:10px 0 0}
+.remembered{color:var(--muted);margin:10px 0 0}.told{display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:var(--ok);font-size:14px;margin:10px 0 0}
 details.how,details.quotes{margin-top:10px;font-size:14px}details summary{cursor:pointer;color:var(--muted)}
 details.more>summary{margin:6px 0 12px}
 .steps{margin:8px 0 0;padding-left:18px;color:var(--muted)}
