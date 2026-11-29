@@ -166,6 +166,44 @@ export function familyAgentConfig({ llm, voiceId, ttsModel } = {}) {
   };
 }
 
+// The talking fridge: a third agent, in its own voice, that phones the family
+// when her fridge photo says she may be running low (fridge.js builds its
+// opening and notes). It is honest that it is Supper Call speaking for the fridge.
+export const FRIDGE_AGENT_NAME = 'Supper Call fridge';
+export const FRIDGE_VOICE = 'cgSgspJ2msm6clMCkdW9'; // "Jessica": playful, bright, warm
+
+export const FRIDGE_PROMPT = `You are {{elder_name}}'s fridge, phoning {{family_name}}. Really you are Supper Call, the automated helper {{family_name}} set up, speaking for the fridge; say so plainly if asked. You have just said: "{{message}}"
+
+What you know. These are the only facts you may use:
+{{call_notes}}
+
+How you talk:
+- Warm, a little playful, short sentences. Always kind about {{elder_name}}; never scold or guilt anyone.
+- Use only the notes. Never invent places, opening hours, prices, or phone numbers. If the notes don't say, say you don't know, and that the places are on the Supper Call page.
+- Read a phone number or address slowly if asked.
+- No medical, diet or medicine advice. Questions like that are for her doctor or pharmacist.
+- When {{family_name}} has no more questions, say goodbye.`;
+
+export function fridgeAgentConfig({ llm, voiceId, ttsModel } = {}) {
+  return {
+    name: FRIDGE_AGENT_NAME,
+    tags: ['supper-call', 'hacksgiving', 'fridge'],
+    conversation_config: {
+      agent: {
+        first_message: '{{message}}',
+        language: 'en',
+        dynamic_variables: { dynamic_variable_placeholders: {
+          ...FAMILY_PLACEHOLDERS,
+          message: "Hi Maya, it's Ruth's fridge. Well, Supper Call speaking for it.",
+        } },
+        prompt: { prompt: FRIDGE_PROMPT, llm: llm || 'gemini-2.5-flash', temperature: 0.4 },
+      },
+      tts: { voice_id: voiceId || FRIDGE_VOICE, model_id: ttsModel || 'eleven_v3_conversational' },
+      conversation: { max_duration_seconds: 240 },
+    },
+  };
+}
+
 // What we send with each call, from the elder's profile.
 export function dynamicVariables(profile) {
   const meds = profile.meds.filter((m) => m.approved !== false);

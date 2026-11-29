@@ -17,6 +17,8 @@ import { push, alertFor } from './notify.js';
 import { draftMedicine, draftFromPhoto, approveMedicine, removeMedicine, watchList } from './meds.js';
 import { weeklyReportHook, weekOf } from './report.js';
 import { localNow } from './schedule.js';
+import { startCheck, finishCheck, getCheck, listChecks, photoPath } from './fridge.js';
+import { readFileSync, existsSync } from 'node:fs';
 
 const startedAt = new Date();
 
@@ -257,27 +259,124 @@ ${approved.map((m) => medCard(m, key)).join('') || '<p>None yet. Supper Call onl
   <input name="when" placeholder="When, e.g. evening">
   <button name="action" value="add">Add for review</button>
 </form>
-<p><label>Or photograph the bottle: <input type="file" accept="image/*" capture="environment" id="photo"></label> <span id="photo-status"></span></p>
-<script>
-document.getElementById('photo').onchange = async (e) => {
-  const file = e.target.files[0];
-  const status = document.getElementById('photo-status');
-  if (!file) return;
-  status.textContent = 'Reading the label…';
-  try {
-    const img = await createImageBitmap(file);
-    const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
-    const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * scale), height: Math.round(img.height * scale) });
-    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-    const image = canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
-    const k = new URLSearchParams(location.search).get('k');
-    const r = await fetch('/meds/photo?k=' + encodeURIComponent(k), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image }) });
-    const out = await r.json();
-    location.href = '/?k=' + encodeURIComponent(k) + '&msg=' + encodeURIComponent(out.message || out.error) + '#meds';
-  } catch (err) { status.textContent = 'That photo could not be read. Type the name instead.'; }
-};
-</script>`;
+<p><label>Or photograph the bottle: <input type="file" accept="image/*" capture="environment" id="photo"></label> <span id="photo-status"></span></p>`;
 }
+
+// ---------------------------------------------------------------- her fridge
+// A fridge photo is read while the family waits (a few seconds on the Sprite);
+// TypeSafe, Apify and the call run after, and the page polls /fridge/status.
+async function fridgePhoto(req, res) {
+  if (!keyOk(req)) return send(res, 401, { error: 'unauthorized' });
+  const body = parseJson(await readBody(req, 8_000_000));
+  if (!body?.image) return send(res, 400, { error: 'no photo' });
+  let check;
+  try {
+    check = await startCheck(Buffer.from(body.image, 'base64'));
+  } catch (err) {
+    logEvent('fridge.photo_failed', { status: err.status, message: err.message.slice(0, 200) });
+    return send(res, err.status === 422 ? 422 : 502, { error: err.status === 422 ? err.message : "Couldn't read the photo right now. Please try again in a minute." });
+  }
+  send(res, 200, { ok: true, id: check.id, stage: check.stage, message: `Her fridge looks ${check.read.fullness}.` });
+  finishCheck(check.id);
+}
+
+const STAGE = {
+  read: 'Photo read.',
+  typesafe: 'Asking TypeSafe whether the family should hear about it…',
+  apify: 'Finding senior lunch programs and food banks near her with Apify…',
+  notify: 'Telling the family…',
+  done: 'Done.',
+  failed: 'Something went wrong. The details are on the page.',
+};
+
+async function fridgeStatus(req, res) {
+  if (!keyOk(req)) return send(res, 401, { error: 'unauthorized' });
+  const check = getCheck(new URL(req.url, 'http://x').searchParams.get('id'));
+  if (!check) return send(res, 404, { error: 'no such check' });
+  if (!check.done) finishCheck(check.id); // joins the run, or resumes one the Sprite slept through
+  return send(res, 200, { id: check.id, stage: check.stage, done: Boolean(check.done), level: check.decision?.level ?? null, message: STAGE[check.stage] || check.stage });
+}
+
+function fridgeImage(req, res) {
+  if (!keyOk(req)) return send(res, 401, { error: 'unauthorized' });
+  const file = photoPath(new URL(req.url, 'http://x').searchParams.get('id'));
+  if (!file || !existsSync(file)) return send(res, 404, { error: 'not found' });
+  res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400' });
+  res.end(readFileSync(file));
+}
+
+const FRIDGE_LEVEL = { tell: 'Her fridge phoned the family', note: 'Worth a look', fine: 'Enough food in' };
+
+function fridgeCard(c, key) {
+  const d = c.decision;
+  const jev = c.jev?.answers;
+  const places = c.places?.places || [];
+  const steps = Object.entries(c.steps || {}).map(([k, v]) => `<span>${esc(k)}: <b>${esc(v.by)}</b>${v.model ? ` (${esc(v.model)})` : ''}${v.note || v.error ? ` <i>${esc(v.note || v.error)}</i>` : ''}</span>`).join(' ');
+  return `<article class="fridge-check">
+    <img src="/fridge/photo?k=${esc(key)}&id=${esc(c.id)}" alt="Her fridge, ${esc(c.at)}">
+    <div>
+      <h3>${esc(c.at)} · looks <b>${esc(c.read.fullness)}</b> · fresh food ${c.read.fresh_food ? 'yes' : 'no'}</h3>
+      <p>Seen: ${esc(c.read.items.join(', ') || 'nothing')}</p>
+      ${c.done ? '' : `<p class="msg" data-check="${esc(c.id)}">${esc(STAGE[c.stage] || c.stage)}</p>`}
+      ${d ? `<p class="decision ${esc(d.level)}"><b>${esc(FRIDGE_LEVEL[d.level])}</b> · decided by ${esc(d.by)} · ${esc(d.reasons.join('; '))}${c.push ? ` · push ${c.push.sent ? 'sent' : `not sent (${esc(c.push.reason)})`}` : ''}${c.alert ? ` · fridge ${c.alert.sent ? 'phoned the family' : `did not call (${esc(c.alert.reason)})`}` : ''}</p>` : ''}
+      ${jev ? `<p class="jev">TypeSafe Jev: ${Object.entries(jev).map(([k, a]) => `<span>${esc(k.replace(/_/g, ' '))} <b>${a.noul != null ? `${Math.round(a.noul * 100)}%` : esc(a.score ?? a.choice)}</b></span>`).join(' ')}</p>` : ''}
+      ${places.length ? `<p>Near her (Apify, Google Maps search near ${esc(c.places.area)}). Call to check what they offer:</p><ul class="places">${places.map((x) => `<li><b>${x.website ? `<a href="${esc(x.website)}">${esc(x.name)}</a>` : esc(x.name)}</b> ${x.kind ? `<small>${esc(x.kind)}</small>` : ''}<br>${esc(x.address)}${x.phone ? ` · <a href="tel:${esc(x.phone.replace(/[^\d+]/g, ''))}">${esc(x.phone)}</a>` : ''}${x.hours.length ? `<br><small>${esc(x.hours.slice(0, 2).join(' · '))}${x.hours.length > 2 ? ' …' : ''}</small>` : ''}</li>`).join('')}</ul>` : ''}
+      ${steps ? `<p class="steps">${steps}</p>` : ''}
+    </div>
+  </article>`;
+}
+
+function fridgeSection(p, key, local) {
+  const [latest, ...older] = listChecks();
+  return `<h2 id="fridge">Her fridge</h2>
+<p>Snap the inside of ${esc(p.elder_name)}'s fridge now and then. ${local ? 'The photo is read here on the Sprite and never leaves it. ' : ''}If she looks low on food, her fridge phones ${esc(p.family_name)} with senior lunch programs and food banks near ${p.home_area ? esc(p.home_area) : '<b>her (add "home_area" to the profile)</b>'}.</p>
+<p><label>Photograph her fridge: <input type="file" accept="image/*" capture="environment" id="fridge-photo"></label> <span id="fridge-status"></span></p>
+${latest ? fridgeCard(latest, key) : '<p>No fridge photos yet.</p>'}
+${older.length ? `<details><summary>Earlier photos (${older.length})</summary>${older.slice(0, 5).map((c) => fridgeCard(c, key)).join('')}</details>` : ''}`;
+}
+
+// Both photo inputs shrink the picture in the browser before sending it.
+const PAGE_SCRIPT = `<script>
+const k = new URLSearchParams(location.search).get('k');
+const go = (msg, hash) => { location.href = '/?k=' + encodeURIComponent(k) + (msg ? '&msg=' + encodeURIComponent(msg) : '') + hash; };
+async function sendPhoto(path, file) {
+  const img = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * scale), height: Math.round(img.height * scale) });
+  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+  const image = canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+  const r = await fetch(path + '?k=' + encodeURIComponent(k), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image }) });
+  return r.json();
+}
+document.getElementById('photo').onchange = async (e) => {
+  const status = document.getElementById('photo-status');
+  if (!e.target.files[0]) return;
+  status.textContent = 'Reading the label…';
+  try { const out = await sendPhoto('/meds/photo', e.target.files[0]); go(out.message || out.error, '#meds'); }
+  catch { status.textContent = 'That photo could not be read. Type the name instead.'; }
+};
+async function follow(id, status) {
+  for (;;) {
+    const s = await (await fetch('/fridge/status?k=' + encodeURIComponent(k) + '&id=' + encodeURIComponent(id))).json();
+    status.textContent = s.message;
+    if (s.done || s.error) return go('', '#fridge');
+    await new Promise((r) => setTimeout(r, 2500));
+  }
+}
+document.getElementById('fridge-photo').onchange = async (e) => {
+  const status = document.getElementById('fridge-status');
+  if (!e.target.files[0]) return;
+  status.textContent = 'Looking in her fridge…';
+  try {
+    const out = await sendPhoto('/fridge/photo', e.target.files[0]);
+    if (!out.ok) { status.textContent = out.error; return; }
+    status.textContent = out.message;
+    await follow(out.id, status);
+  } catch { status.textContent = 'That photo could not be read. Please try again.'; }
+};
+const running = document.querySelector('[data-check]');
+if (running) follow(running.dataset.check, running);
+</script>`;
 
 async function statusPage(req, res) {
   if (!keyOk(req)) return send(res, 401, PRIVATE, 'text/html; charset=utf-8');
@@ -302,7 +401,10 @@ blockquote.alert{border-color:#c33;background:#fdecec}.red{color:#c33}
 .med{border:1px solid #ddd;border-radius:6px;padding:.5rem .75rem;margin:.5rem 0}.med.draft{border-color:#c90;background:#fff8e6}
 .med small{color:#555;display:block}.watch{font-size:.9em;margin:.25rem 0}.watch details{display:inline-block;margin-right:.75rem}
 .buttons form,.buttons{display:inline}.buttons button{margin-right:.5rem}.add input{margin:.2rem .2rem .2rem 0;padding:.3rem}
-.msg{background:#e8f5e9;padding:.4rem .6rem;border-radius:4px}</style>
+.msg{background:#e8f5e9;padding:.4rem .6rem;border-radius:4px}
+.fridge-check{display:flex;gap:1rem;align-items:flex-start}.fridge-check img{width:180px;border-radius:6px;flex:none}
+.fridge-check h3{margin:.2rem 0}.decision.tell{background:#fdecec}.decision.note{background:#fff8e6}.places{padding-left:1.2rem}.places li{margin:.3rem 0}
+@media(max-width:560px){.fridge-check{display:block}.fridge-check img{width:100%}}</style>
 <h1>Supper Call</h1>
 <small>Awake since ${esc(startedAt.toISOString())} · ${IS_SPRITE ? 'running on a Fly.io Sprite' : 'running locally'} · ${ruleCount} FDA label rules loaded</small>
 <p>Calling ${esc(p.elder_name)} daily at ${esc(p.call_time)} (${esc(p.timezone)})${p.paused ? ' · <b>paused</b>' : ''}${p.phone ? '' : ' · <b>no phone number yet</b>'}. ${line}
@@ -310,7 +412,9 @@ ${s.last_action ? `<br>Last tick ${esc(s.last_tick)}: ${esc(s.last_action)}.` : 
 <p class="conns">Connectors: ${PROVIDERS.map((x) => `<span class="${conns[x] ? '' : 'off'}">${esc(x)}</span>`).join('')} · On the Sprite: <span class="${await localReady() ? '' : 'off'}">${esc(LOCAL_MODEL)}</span></p>
 <h2>Calls</h2>
 ${rows}
-${medsSection(p, key, msg)}`, 'text/html; charset=utf-8');
+${medsSection(p, key, msg)}
+${fridgeSection(p, key, await localReady())}
+${PAGE_SCRIPT}`, 'text/html; charset=utf-8');
 }
 
 const routes = {
@@ -318,6 +422,9 @@ const routes = {
   'GET /report': reportPage,
   'POST /meds': medsForm,
   'POST /meds/photo': medsPhoto,
+  'POST /fridge/photo': fridgePhoto,
+  'GET /fridge/status': fridgeStatus,
+  'GET /fridge/photo': fridgeImage,
   'GET /healthz': (req, res) => send(res, 200, { ok: true, awake_since: startedAt.toISOString(), sprite: IS_SPRITE }),
   'POST /tools/check-foods': checkFoodsTool,
   'POST /tools/red-flag': redFlagTool,

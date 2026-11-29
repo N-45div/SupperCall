@@ -1,6 +1,6 @@
 // Create or update the Supper Call voice agent, its two mid-call tools, the
-// family line that phones the family, and the post-call webhook. Safe to
-// re-run: it updates what already exists.
+// family line and the talking fridge that phone the family, and the post-call
+// webhook. Safe to re-run: it updates what already exists.
 //
 //   node scripts/setup-agent.mjs --url https://<sprite-url>
 //   options: --phone +1XXXXXXXXXX   which imported Twilio number to call from
@@ -11,7 +11,7 @@
 import crypto from 'node:crypto';
 import { api, connectorMode } from '../src/lib/connectors.js';
 import { runtime } from '../src/lib/store.js';
-import { agentConfig, familyAgentConfig, tools } from '../src/agent.js';
+import { agentConfig, familyAgentConfig, fridgeAgentConfig, tools } from '../src/agent.js';
 
 const args = Object.fromEntries(process.argv.slice(2).join(' ').split('--').filter(Boolean)
   .map((p) => { const [k, ...v] = p.trim().split(/\s+/); return [k, v.join(' ') || true]; }));
@@ -61,6 +61,18 @@ if (familyId) {
   console.log(`• created family line ${familyId}`);
 }
 runtime.set({ family_agent_id: familyId });
+
+// 2c. The talking fridge: same idea, its own voice (fridge.js)
+const fridgeCfg = fridgeAgentConfig({ llm: args.llm });
+let fridgeId = rt.fridge_agent_id;
+if (fridgeId) {
+  await api('elevenlabs', `/v1/convai/agents/${fridgeId}`, { method: 'PATCH', body: fridgeCfg });
+  console.log(`• updated fridge ${fridgeId}`);
+} else {
+  fridgeId = (await api('elevenlabs', '/v1/convai/agents/create', { method: 'POST', body: fridgeCfg })).agent_id;
+  console.log(`• created fridge ${fridgeId}`);
+}
+runtime.set({ fridge_agent_id: fridgeId });
 
 // 3. Phone number to call from (must already be imported into ElevenLabs)
 const numbers = await api('elevenlabs', '/v1/convai/phone-numbers');

@@ -42,16 +42,16 @@ export function jevState({ elderName, transcript, facts, findings }) {
   return lines.join('\n');
 }
 
-export async function askJev(state) {
+export async function askJev(state, questions = QUESTIONS) {
   const r = await api('typesafe', '/v1/systemone', {
     method: 'POST',
-    body: { model: JEV_MODEL, state, questions: QUESTIONS },
+    body: { model: JEV_MODEL, state, questions },
     timeoutMs: 30_000,
   });
   return { model: r.model, answers: r.answers };
 }
 
-const pct = (p) => `${Math.round(p * 100)}%`;
+export const pct = (p) => `${Math.round(p * 100)}%`;
 
 // Returns { level: 'emergency' | 'alert' | 'review' | 'weekly', by, reasons[] }.
 //   emergency → urgent push (repeats until acknowledged) + phone the family now

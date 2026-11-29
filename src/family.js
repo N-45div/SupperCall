@@ -15,16 +15,18 @@ const masked = (n) => `${String(n).slice(0, -4)}••••`;
 
 // Returns { sent, level, conversation_id?, reason? }. Never throws: a failed
 // call is recorded on the elder's call and shown on the family page instead.
-export async function callFamily({ level, message, notes = '' }, p = profile()) {
+// line: 'family' (Supper Call's own voice) or 'fridge' (her fridge, fridge.js).
+export async function callFamily({ level, message, notes = '', line = 'family' }, p = profile()) {
   const rt = runtime.get();
+  const agentId = line === 'fridge' ? rt.fridge_agent_id : rt.family_agent_id;
   if (!p.family_phone) return { sent: false, level, reason: 'no family phone in the profile' };
-  if (!rt.family_agent_id || !rt.phone_number_id) return { sent: false, level, reason: 'family line not set up (scripts/setup-agent.mjs)' };
+  if (!agentId || !rt.phone_number_id) return { sent: false, level, reason: `${line} line not set up (scripts/setup-agent.mjs)` };
   try {
     const r = await api('elevenlabs', '/v1/convai/twilio/outbound-call', {
       method: 'POST',
       timeoutMs: 20_000,
       body: {
-        agent_id: rt.family_agent_id,
+        agent_id: agentId,
         agent_phone_number_id: rt.phone_number_id,
         to_number: p.family_phone,
         conversation_initiation_client_data: {
@@ -39,10 +41,10 @@ export async function callFamily({ level, message, notes = '' }, p = profile()) 
       },
     });
     if (!r?.success || !r.conversation_id) throw new Error(r?.message || 'call not placed');
-    logEvent('family.called', { level, conversation_id: r.conversation_id, to: masked(p.family_phone) });
+    logEvent('family.called', { level, line, conversation_id: r.conversation_id, to: masked(p.family_phone) });
     return { sent: true, level, conversation_id: r.conversation_id, to: masked(p.family_phone) };
   } catch (err) {
-    logEvent('family.call_failed', { level, status: err.status, message: err.message.slice(0, 200) });
+    logEvent('family.call_failed', { level, line, status: err.status, message: err.message.slice(0, 200) });
     return { sent: false, level, reason: `call not placed (${err.status ? `HTTP ${err.status}` : err.message.slice(0, 80)})` };
   }
 }
