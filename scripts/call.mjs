@@ -49,6 +49,7 @@ function print(call) {
   for (const f of call.findings || []) console.log(`  ${f.severity.toUpperCase()} ${f.drug} (${f.trigger}): "${f.label_quote}"`);
   if (!call.findings?.length) console.log('  no label warnings triggered');
   if (call.decision) console.log(`  decision: ${call.decision.level} by ${call.decision.by}: ${call.decision.reasons.join('; ')}`);
+  if (call.push) console.log(`  push: ${call.push.sent ? 'sent' : `not sent (${call.push.reason})`}`);
   if (call.alert) console.log(`  family: ${call.alert.sent ? `phoned (${call.alert.conversation_id})` : `not phoned (${call.alert.reason})`}`);
   if (call.steps) console.log('  steps:', JSON.stringify(call.steps));
 }

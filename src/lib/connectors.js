@@ -13,6 +13,8 @@ const DIRECT = {
   elevenlabs: { base: 'https://api.elevenlabs.io', keyEnv: 'ELEVENLABS_API_KEY', headers: (k) => ({ 'xi-api-key': k }) },
   ollama: { base: 'https://ollama.com', keyEnv: 'OLLAMA_API_KEY', headers: bearer },
   typesafe: { base: 'https://api.typesafe.ai', keyEnv: 'TYPESAFE_API_KEY', headers: bearer },
+  // Pushover takes the app token as a parameter; the gateway adds it for us.
+  pushover: { base: 'https://api.pushover.net', keyEnv: 'PUSHOVER_APP_TOKEN', query: (k) => ({ token: k }) },
   pinecone: { base: 'https://api.pinecone.io', keyEnv: 'PINECONE_API_KEY', headers: (k) => ({ 'Api-Key': k }) },
   apify: { base: 'https://api.apify.com', keyEnv: 'APIFY_TOKEN', headers: bearer },
 };

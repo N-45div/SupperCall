@@ -54,9 +54,9 @@ export async function askJev(state) {
 const pct = (p) => `${Math.round(p * 100)}%`;
 
 // Returns { level: 'emergency' | 'alert' | 'review' | 'weekly', by, reasons[] }.
-//   emergency → phone the family now
-//   alert     → phone the family tonight
-//   review    → no call: flagged "needs a human read" on the family page
+//   emergency → urgent push (repeats until acknowledged) + phone the family now
+//   alert     → push + phone the family tonight
+//   review    → quiet push: "needs a human read" (no call)
 //   weekly    → nothing tonight, it goes in the weekly report
 export function decide({ facts = {}, findings = [], redFlag = false, jev = null }) {
   if (redFlag || facts.red_flag) {

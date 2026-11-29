@@ -10,6 +10,7 @@ const KEYS = {
   elevenlabs: 'ELEVENLABS_API_KEY',
   ollama: 'OLLAMA_API_KEY',
   typesafe: 'TYPESAFE_API_KEY',
+  pushover: 'PUSHOVER_APP_TOKEN',
   pinecone: 'PINECONE_API_KEY',
   apify: 'APIFY_TOKEN',
 };

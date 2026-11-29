@@ -1,7 +1,7 @@
 // After every call: transcript → Ollama extraction → FDA label rules →
-// TypeSafe gate → a phone call to the family. Each step that can't run
-// (connector not added, provider down) falls back and says so on the call
-// record; nothing is lost.
+// TypeSafe gate → Pushover and a phone call to the family. Each step that
+// can't run (connector not added, provider down) falls back and says so on
+// the call record; nothing is lost.
 import { api, connected } from './lib/connectors.js';
 import { profile, readJson, saveCall, logEvent } from './lib/store.js';
 import { recordFinishedCall, isMissed } from './calls.js';
@@ -9,6 +9,7 @@ import { extractIntake, mergeFacts, transcriptText } from './extract.js';
 import { checkFoods, checkIntake } from './rules.js';
 import { askJev, decide, jevState } from './gate.js';
 import { callFamily, callNotes, familyMessage, CALL_FOR } from './family.js';
+import { push as sendPush, alertFor } from './notify.js';
 import { ollamaTarget, describeTarget } from './ollama.js';
 
 const timed = async (fn) => { const t = Date.now(); const value = await fn(); return [value, Date.now() - t]; };
@@ -71,20 +72,30 @@ async function run(d, extra) {
   } else steps.gate = { by: 'fallback', note: 'TypeSafe connector not added' };
   const decision = decide({ facts, findings, redFlag: Boolean(call.red_flag), jev });
 
-  // 4. Phone the family if it matters tonight; otherwise the family page and
-  //    the weekly report carry it.
+  // 4. Tell the family. Anything that can't wait for the weekly report gets a
+  //    push (her label line + a link to the family page); emergencies and
+  //    label alerts also ring the family. A red flag was handled mid-call.
+  const full = { ...call, facts, findings };
+  let push = null;
   let alert = null;
-  if (decision.level === 'emergency' && call.red_flag_alert?.sent) alert = { ...call.red_flag_alert, note: 'called during her call' };
-  else if (CALL_FOR.has(decision.level)) {
-    const full = { ...call, facts, findings };
-    alert = await callFamily({ level: decision.level, message: familyMessage(full, decision, p), notes: callNotes(full, decision) }, p);
+  if (decision.level !== 'weekly') {
+    push = decision.level === 'emergency' && call.red_flag_push?.sent
+      ? { ...call.red_flag_push, note: 'sent during her call' }
+      : await sendPush({ level: decision.level, ...alertFor(full, decision, p) });
   }
-  steps.notify = alert
-    ? { by: alert.sent ? 'family call' : 'none', ...(alert.reason || alert.note ? { note: alert.reason || alert.note } : {}) }
-    : { by: 'none', note: decision.level === 'review' ? 'flagged on the family page' : 'weekly report' };
+  if (CALL_FOR.has(decision.level)) {
+    alert = decision.level === 'emergency' && call.red_flag_alert?.sent
+      ? { ...call.red_flag_alert, note: 'called during her call' }
+      : await callFamily({ level: decision.level, message: familyMessage(full, decision, p), notes: callNotes(full, decision) }, p);
+  }
+  const told = [push?.sent && 'pushover', alert?.sent && 'family call'].filter(Boolean);
+  const missed = [push && !push.sent && `push: ${push.reason}`, alert && !alert.sent && `call: ${alert.reason}`].filter(Boolean);
+  steps.notify = decision.level === 'weekly'
+    ? { by: 'none', note: 'weekly report' }
+    : { by: told.join(' + ') || 'none', ...(missed.length ? { note: missed.join('; ') } : {}) };
 
-  call = saveCall(id, { outcome: 'completed', facts, findings, jev, decision, alert, steps, processed_at: new Date().toISOString() });
-  logEvent('call.processed', { conversation_id: id, level: decision.level, by: decision.by, alerted: Boolean(alert?.sent), findings: findings.map((f) => f.rule_id) });
+  call = saveCall(id, { outcome: 'completed', facts, findings, jev, decision, push, alert, steps, processed_at: new Date().toISOString() });
+  logEvent('call.processed', { conversation_id: id, level: decision.level, by: decision.by, alerted: Boolean(alert?.sent || push?.sent), findings: findings.map((f) => f.rule_id) });
   return call;
 }
 

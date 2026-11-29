@@ -1,11 +1,11 @@
 // The weekly report: plain Markdown on the family page with each day at a
 // glance, every label warning (quoted, with its FDA link), the questions to
-// take to her pharmacist, and why the family was or wasn't phoned.
+// take to her pharmacist, and why the family was or wasn't told.
 import { listCalls, profile, writeJson, runtime, logEvent } from './lib/store.js';
 import { localNow } from './schedule.js';
 
 const DAY = 86_400_000;
-const LEVEL = { emergency: 'Emergency: family phoned', alert: 'Family phoned that night', review: 'Flagged for a human read', weekly: 'Weekly report only' };
+const LEVEL = { emergency: 'Emergency: family told at once', alert: 'Family told that night', review: 'Flagged for a human read', weekly: 'Weekly report only' };
 
 // Monday–Sunday week containing `date` (YYYY-MM-DD), as a list of dates.
 export function weekOf(date) {

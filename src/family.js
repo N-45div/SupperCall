@@ -4,7 +4,8 @@
 //
 // Calls are loud, so they're kept for what matters: an emergency, a warning on
 // her own medicine label, Jev being confident it can't wait, or no answer twice.
-// Everything else waits on the family page and in the weekly report.
+// Those also get a Pushover notification (notify.js), and so does anything Jev
+// is unsure about; the rest waits for the weekly report.
 import { api } from './lib/connectors.js';
 import { profile, runtime, logEvent } from './lib/store.js';
 

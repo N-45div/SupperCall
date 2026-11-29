@@ -112,7 +112,7 @@ test('the weekly report shows each day, the label quotes and the pharmacist ques
   assert.deepEqual(weekOf('2026-11-28')[0], '2026-11-23');
   assert.match(md, /week of Mon, Nov 23/);
   assert.match(md, /1 of 2 calls answered/);
-  assert.match(md, /\| Mon, Nov 23 \| 1 \| ~3 cups \| all \| poor \| okay \| Family phoned that night \|/);
+  assert.match(md, /\| Mon, Nov 23 \| 1 \| ~3 cups \| all \| poor \| okay \| Family told that night \|/);
   assert.match(md, /\| Tue, Nov 24 \| no answer \|/);
   assert.match(md, /“Avoid grapefruit juice\.” \[FDA label\]\(https:\/\/dailymed\.example\)/);
   assert.match(md, /1\. Is grapefruit safe with simvastatin\?/);

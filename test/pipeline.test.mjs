@@ -1,4 +1,4 @@
-// Post-call pipeline (Ollama → rules → TypeSafe → family call) and the tick.
+// Post-call pipeline (Ollama → rules → TypeSafe → push + family call) and the tick.
 import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
@@ -7,14 +7,14 @@ import { tempDataDir, stubFetch } from './helpers.mjs';
 const dataDir = tempDataDir({
   'profile.json': {
     elder_name: 'Ruth', family_name: 'Maya', emergency_number: '911', timezone: 'America/Los_Angeles', call_time: '17:30',
-    phone: '+15550001234', family_phone: '+15550009999',
+    phone: '+15550001234', family_phone: '+15550009999', pushover_user: 'u-family',
     meds: [{ name: 'simvastatin', dose: '20 mg', approved: true }, { name: 'glipizide', dose: '5 mg', approved: true }],
   },
-  'runtime.json': { agent_id: 'agent_x', family_agent_id: 'agent_family', phone_number_id: 'pn_x', public_url: 'https://supper.example', status_key: 'sk' },
+  'runtime.json': { agent_id: 'agent_x', family_agent_id: 'agent_family', tool_token: 'tt', phone_number_id: 'pn_x', public_url: 'https://supper.example', status_key: 'sk' },
 });
 // Direct mode with fake keys; the stub answers instead of the real APIs.
 // No Ollama on this machine unless a test says so.
-Object.assign(process.env, { OLLAMA_API_KEY: 'test', TYPESAFE_API_KEY: 'test', ELEVENLABS_API_KEY: 'test', OLLAMA_LOCAL_URL: '' });
+Object.assign(process.env, { OLLAMA_API_KEY: 'test', TYPESAFE_API_KEY: 'test', ELEVENLABS_API_KEY: 'test', PUSHOVER_APP_TOKEN: 'app-token', OLLAMA_LOCAL_URL: '' });
 
 const net = stubFetch();
 const { parseJsonReply } = await import('../src/ollama.js');
@@ -22,6 +22,7 @@ const { decide, QUESTIONS } = await import('../src/gate.js');
 const { processCall } = await import('../src/pipeline.js');
 const { tick, localNow } = await import('../src/schedule.js');
 const { readJson, saveCall, writeJson } = await import('../src/lib/store.js');
+const { server } = await import('../src/server.js');
 
 after(() => { net.restore(); rmSync(dataDir, { recursive: true, force: true }); });
 
@@ -65,6 +66,7 @@ beforeEach(() => {
   net.on('ollama.com/api/chat', { message: { role: 'assistant', content: OLLAMA_REPLY } });
   net.on('api.typesafe.ai/v1/systemone', jev(0.9, 1.8));
   net.on('/v1/convai/twilio/outbound-call', { success: true, conversation_id: 'conv_family' });
+  net.on('api.pushover.net/1/messages.json', { status: 1, request: 'req-1' });
 });
 
 test('model replies with fences and chatter still parse', () => {
@@ -98,7 +100,7 @@ test('Jev questions match the TypeSafe schema', () => {
   }
 });
 
-test('a call goes through Ollama, the label rules, Jev and one family call', async () => {
+test('a call goes through Ollama, the label rules, Jev, one push and one family call', async () => {
   const call = await processCall(conversation('conv_p1'));
   assert.equal(call.outcome, 'completed');
   assert.equal(call.steps.extract.by, 'ollama');
@@ -110,7 +112,14 @@ test('a call goes through Ollama, the label rules, Jev and one family call', asy
   assert.equal(call.decision.by, 'FDA label rule');
   assert.equal(call.alert.sent, true);
   assert.equal(call.alert.conversation_id, 'conv_family');
-  assert.equal(call.steps.notify.by, 'family call');
+  assert.equal(call.steps.notify.by, 'pushover + family call');
+
+  const [push] = net.to('pushover');
+  assert.equal(push.body.user, 'u-family');
+  assert.equal(push.body.priority, 0);
+  assert.match(push.body.message, /grapefruit juice/, 'the push quotes her own label');
+  assert.match(push.body.url, /^https:\/\/supper\.example\/\?k=sk$/, 'and links to the family page');
+  assert.equal(push.query.token, 'app-token');
 
   const [f] = familyCalls();
   assert.equal(f.body.to_number, '+15550009999');
@@ -126,6 +135,7 @@ test('a call goes through Ollama, the label rules, Jev and one family call', asy
 
   await processCall(conversation('conv_p1'));
   assert.equal(familyCalls().length, 1, 'a re-delivered webhook does not call the family twice');
+  assert.equal(net.to('pushover').length, 1, 'or push twice');
 });
 
 test('the model on the Sprite is used first, and nothing goes to the cloud', async () => {
@@ -145,6 +155,31 @@ test('the model on the Sprite is used first, and nothing goes to the cloud', asy
   }
 });
 
+test('a red flag mid-call pushes and phones the family at once, and only once', async () => {
+  await new Promise((r) => server.listen(0, r));
+  try {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/tools/red-flag`, {
+      method: 'POST',
+      headers: { 'X-Tool-Token': 'tt', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ conversation_id: 'conv_red', what_she_said: 'I fell and my chest hurts' }),
+    });
+    const body = await res.json();
+    assert.match(body.say, /hang up now and call 911\. I'm letting Maya know right away/);
+    for (let i = 0; i < 50 && !readJson('calls/conv_red.json')?.red_flag_alert; i++) await new Promise((r) => setTimeout(r, 10));
+    const [push] = net.to('pushover');
+    assert.equal(push.body.priority, 2, 'emergency push repeats until acknowledged');
+    assert.match(push.body.message, /I fell and my chest hurts/);
+    assert.match(spoken(familyCalls()[0]).message, /This is urgent\. On tonight's call Ruth said: "I fell and my chest hurts"/);
+
+    const call = await processCall(conversation('conv_red', { analysis: { data_collection_results: { red_flag: { value: true } } } }));
+    assert.equal(call.decision.level, 'emergency');
+    assert.equal(net.to('pushover').length, 1, 'not pushed again after the call');
+    assert.equal(familyCalls().length, 1, 'not phoned again after the call');
+  } finally {
+    server.close();
+  }
+});
+
 test('bad model output falls back to the ElevenLabs fields', async () => {
   net.on('ollama.com/api/chat', { message: { content: 'I cannot help with that.' } });
   net.on('api.typesafe.ai/v1/systemone', jev(0.1, 0.1));
@@ -156,10 +191,10 @@ test('bad model output falls back to the ElevenLabs fields', async () => {
   assert.equal(call.steps.extract.by, 'elevenlabs');
   assert.match(call.steps.extract.error, /unusable JSON/);
   assert.equal(call.decision.level, 'weekly');
-  assert.equal(familyCalls().length, 0, 'an ordinary day does not ring anyone');
+  assert.equal(familyCalls().length + net.to('pushover').length, 0, 'an ordinary day does not ring or buzz anyone');
 });
 
-test('an unsure call is flagged on the family page, not phoned', async () => {
+test('an unsure call gets a quiet push, not a phone call', async () => {
   net.on('api.typesafe.ai/v1/systemone', jev(0.5, 1));
   net.on('ollama.com/api/chat', { message: { content: 'nope' } });
   const call = await processCall(conversation('conv_p4', {
@@ -168,14 +203,16 @@ test('an unsure call is flagged on the family page, not phoned', async () => {
   }));
   assert.equal(call.decision.level, 'review');
   assert.equal(call.alert, null);
-  assert.equal(call.steps.notify.note, 'flagged on the family page');
+  assert.equal(call.steps.notify.by, 'pushover');
+  assert.equal(net.to('pushover')[0].body.priority, -1);
+  assert.match(net.to('pushover')[0].body.title, /needs a human read/);
   assert.equal(familyCalls().length, 0);
 });
 
 test('nobody answered: the call is marked missed and nothing is sent', async () => {
   const call = await processCall(conversation('conv_p3', { transcript: [{ role: 'agent', message: 'Hello Ruth?' }], metadata: { call_duration_secs: 12 } }));
   assert.equal(call.outcome, 'missed');
-  assert.equal(net.to('ollama').length + familyCalls().length, 0);
+  assert.equal(net.to('ollama').length + familyCalls().length + net.to('pushover').length, 0);
 });
 
 // 17:35 in Los Angeles on Sat Nov 28 2026 (PST, UTC−8).
@@ -203,8 +240,10 @@ test('the tick calls once, retries a missed call, then tells the family', async 
   const told = await tick(minutesAfter(45));
   assert.equal(told.action, 'no answer twice: family told');
   assert.match(spoken(familyCalls()[0]).message, /I rang Ruth twice tonight and she didn't pick up/);
+  assert.match(net.to('pushover')[0].body.title, /didn't answer/);
   assert.equal((await tick(minutesAfter(65))).action, 'no answer twice');
   assert.equal(familyCalls().length, 1);
+  assert.equal(net.to('pushover').length, 1);
   assert.equal(n, 2, 'never more than two calls a day');
 });
 

@@ -21,6 +21,11 @@ const CHECKS = {
     return missing.length ? `reachable, but missing models: ${missing.join(', ')}` : `${TEXT_MODEL} and ${VISION_MODEL} available`;
   },
   typesafe: async () => `models: ${(await api('typesafe', '/v1/models')).models.map((m) => m.name).join(', ')}`,
+  pushover: async () => {
+    if (!p.pushover_user) return 'connected; add "pushover_user" to the profile to validate the family\'s key';
+    await api('pushover', '/1/users/validate.json', { method: 'POST', body: { user: p.pushover_user } });
+    return 'family user key is valid';
+  },
   pinecone: async () => `${(await api('pinecone', '/indexes', { headers: { 'X-Pinecone-Api-Version': '2026-07' } })).indexes?.length ?? 0} index(es)`,
   // The Apify connector only forwards Actor runs and datasets, so ask for a run
   // that can't exist: Apify's own "not found" proves the key and route work.
