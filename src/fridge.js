@@ -22,6 +22,11 @@ export const FULLNESS = ['empty', 'nearly empty', 'half full', 'well stocked'];
 
 const FRIDGE_PROMPT = `This is a photo of the inside of an older woman's fridge, taken by her family.
 List only the food and drink you can clearly see. Do not guess. Do not copy any names, addresses or other personal details.
+Then judge how much of the shelf space has food or drink on it:
+- "empty": nothing at all, or only sauces and condiments
+- "nearly empty": mostly bare shelves, with just a few items
+- "half full": about half of the shelf space is used
+- "well stocked": most of the shelves have food on them
 Reply with one JSON object:
 { "is_fridge": true or false (is this the inside of a fridge?),
   "items": ["short names of the foods and drinks you can see, e.g. milk, 2 eggs, half a lemon"],
@@ -190,15 +195,18 @@ export async function startCheck(image) {
   mkdirSync(dir(), { recursive: true });
   writeFileSync(photoPath(id), image);
   const items = [...new Set(read.items.map((s) => clean(s, 40)).filter(Boolean))].slice(0, 12);
+  // A small model can list two things and still call the fridge half full;
+  // its own list wins.
+  const fullness = items.length <= 2 && FULLNESS.indexOf(read.fullness) > 1 ? 'nearly empty' : read.fullness;
   const check = saveCheck(id, {
     id,
     at: new Date().toISOString(),
     stage: 'read',
     done: false,
-    read: { items, fresh_food: read.fresh_food, fullness: read.fullness },
+    read: { items, fresh_food: read.fresh_food, fullness },
     steps: { read: { by: 'ollama', model: describeTarget(target) } },
   });
-  logEvent('fridge.read', { id, fullness: read.fullness, items: items.length, where: target.where });
+  logEvent('fridge.read', { id, fullness, said: read.fullness, items: items.length, where: target.where });
   return check;
 }
 

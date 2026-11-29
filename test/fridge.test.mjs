@@ -146,6 +146,11 @@ test('a photo that is not a fridge gets a plain answer, and the page needs the k
   assert.equal((await post('/fridge/photo', { image: 'aGk=' })).status, 401);
 });
 
+test("two items can't be half full, whatever the model says", async () => {
+  const { check } = await snap({ is_fridge: true, items: ['bottle of wine', 'can of beer'], fresh_food: false, fullness: 'half full' });
+  assert.equal(check.read.fullness, 'nearly empty');
+});
+
 test('without TypeSafe, simple rules decide', () => {
   assert.equal(decideFridge({ read: { fullness: 'empty', fresh_food: false } }).level, 'tell');
   assert.equal(decideFridge({ read: { fullness: 'half full', fresh_food: false } }).level, 'note');
