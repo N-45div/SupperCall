@@ -19,3 +19,4 @@ data/profile.json
 data/calls/
 data/events.log
 .sprite
+.claude/launch.json
