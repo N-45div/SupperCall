@@ -1,4 +1,4 @@
-// Post-call pipeline (Ollama → rules → TypeSafe → Pushover) and the hourly tick.
+// Post-call pipeline (Ollama → rules → TypeSafe → family call) and the tick.
 import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
@@ -7,13 +7,13 @@ import { tempDataDir, stubFetch } from './helpers.mjs';
 const dataDir = tempDataDir({
   'profile.json': {
     elder_name: 'Ruth', family_name: 'Maya', emergency_number: '911', timezone: 'America/Los_Angeles', call_time: '17:30',
-    phone: '+15550001234', pushover_user: 'u-family',
+    phone: '+15550001234', family_phone: '+15550009999',
     meds: [{ name: 'simvastatin', dose: '20 mg', approved: true }, { name: 'glipizide', dose: '5 mg', approved: true }],
   },
-  'runtime.json': { agent_id: 'agent_x', phone_number_id: 'pn_x', public_url: 'https://supper.example', status_key: 'sk' },
+  'runtime.json': { agent_id: 'agent_x', family_agent_id: 'agent_family', phone_number_id: 'pn_x', public_url: 'https://supper.example', status_key: 'sk' },
 });
 // Direct mode with fake keys; the stub answers instead of the real APIs.
-Object.assign(process.env, { OLLAMA_API_KEY: 'test', TYPESAFE_API_KEY: 'test', PUSHOVER_APP_TOKEN: 'app-token', ELEVENLABS_API_KEY: 'test' });
+Object.assign(process.env, { OLLAMA_API_KEY: 'test', TYPESAFE_API_KEY: 'test', ELEVENLABS_API_KEY: 'test' });
 
 const net = stubFetch();
 const { parseJsonReply } = await import('../src/ollama.js');
@@ -23,6 +23,10 @@ const { tick, localNow } = await import('../src/schedule.js');
 const { readJson, saveCall, writeJson } = await import('../src/lib/store.js');
 
 after(() => { net.restore(); rmSync(dataDir, { recursive: true, force: true }); });
+
+// Calls placed to the family (the family line agent), not to her.
+const familyCalls = () => net.calls.filter((c) => c.path.endsWith('/twilio/outbound-call') && c.body.agent_id === 'agent_family');
+const spoken = (c) => c.body.conversation_initiation_client_data.dynamic_variables;
 
 const OLLAMA_REPLY = 'Here is the JSON:\n```json\n' + JSON.stringify({
   meals: [{ meal: 'lunch', foods: ['half a grapefruit', 'toast'] }],
@@ -59,7 +63,7 @@ beforeEach(() => {
   net.reset();
   net.on('ollama.com/api/chat', { message: { role: 'assistant', content: OLLAMA_REPLY } });
   net.on('api.typesafe.ai/v1/systemone', jev(0.9, 1.8));
-  net.on('api.pushover.net/1/messages.json', { status: 1, request: 'req-1' });
+  net.on('/v1/convai/twilio/outbound-call', { success: true, conversation_id: 'conv_family' });
 });
 
 test('model replies with fences and chatter still parse', () => {
@@ -93,7 +97,7 @@ test('Jev questions match the TypeSafe schema', () => {
   }
 });
 
-test('a call goes through Ollama, the label rules, Jev and Pushover once', async () => {
+test('a call goes through Ollama, the label rules, Jev and one family call', async () => {
   const call = await processCall(conversation('conv_p1'));
   assert.equal(call.outcome, 'completed');
   assert.equal(call.steps.extract.by, 'ollama');
@@ -104,20 +108,23 @@ test('a call goes through Ollama, the label rules, Jev and Pushover once', async
   assert.equal(call.decision.level, 'alert');
   assert.equal(call.decision.by, 'FDA label rule');
   assert.equal(call.alert.sent, true);
+  assert.equal(call.alert.conversation_id, 'conv_family');
+  assert.equal(call.steps.notify.by, 'family call');
 
-  const [p] = net.to('pushover');
-  assert.equal(p.body.user, 'u-family');
-  assert.equal(p.body.priority, 0);
-  assert.match(p.body.message, /grapefruit juice/, 'the push quotes her own label');
-  assert.match(p.body.url, /^https:\/\/supper\.example\/\?k=sk$/);
-  assert.equal(p.query.token, 'app-token');
+  const [f] = familyCalls();
+  assert.equal(f.body.to_number, '+15550009999');
+  assert.equal(f.body.agent_phone_number_id, 'pn_x');
+  assert.match(spoken(f).message, /^Hi Maya, it's Supper Call/);
+  assert.match(spoken(f).message, /Ruth mentioned grapefruit, and her simvastatin label has a warning about it/);
+  assert.match(spoken(f).call_notes, /grapefruit juice/, 'the family line can quote her own label');
+  assert.match(spoken(f).call_notes, /Question for her pharmacist/);
 
   const typesafe = net.to('typesafe')[0].body;
   assert.ok(typesafe.questions.tell_family_tonight && typesafe.questions.follow_up);
   assert.match(typesafe.state, /simvastatin \(grapefruit/);
 
   await processCall(conversation('conv_p1'));
-  assert.equal(net.to('pushover').length, 1, 'a re-delivered webhook does not ping the family twice');
+  assert.equal(familyCalls().length, 1, 'a re-delivered webhook does not call the family twice');
 });
 
 test('bad model output falls back to the ElevenLabs fields', async () => {
@@ -131,13 +138,26 @@ test('bad model output falls back to the ElevenLabs fields', async () => {
   assert.equal(call.steps.extract.by, 'elevenlabs');
   assert.match(call.steps.extract.error, /unusable JSON/);
   assert.equal(call.decision.level, 'weekly');
-  assert.equal(net.to('pushover').length, 0, 'an ordinary day does not buzz anyone');
+  assert.equal(familyCalls().length, 0, 'an ordinary day does not ring anyone');
+});
+
+test('an unsure call is flagged on the family page, not phoned', async () => {
+  net.on('api.typesafe.ai/v1/systemone', jev(0.5, 1));
+  net.on('ollama.com/api/chat', { message: { content: 'nope' } });
+  const call = await processCall(conversation('conv_p4', {
+    transcript: [{ role: 'user', message: 'I had soup and tea. Nobody has visited in a while.' }],
+    analysis: { data_collection_results: { meals_eaten: { value: 3 }, foods_mentioned: { value: 'soup, tea' }, fluids_cups: { value: 6 } } },
+  }));
+  assert.equal(call.decision.level, 'review');
+  assert.equal(call.alert, null);
+  assert.equal(call.steps.notify.note, 'flagged on the family page');
+  assert.equal(familyCalls().length, 0);
 });
 
 test('nobody answered: the call is marked missed and nothing is sent', async () => {
   const call = await processCall(conversation('conv_p3', { transcript: [{ role: 'agent', message: 'Hello Ruth?' }], metadata: { call_duration_secs: 12 } }));
   assert.equal(call.outcome, 'missed');
-  assert.equal(net.to('ollama').length + net.to('pushover').length, 0);
+  assert.equal(net.to('ollama').length + familyCalls().length, 0);
 });
 
 // 17:35 in Los Angeles on Sat Nov 28 2026 (PST, UTC−8).
@@ -150,7 +170,7 @@ test('local time comes from her timezone', () => {
 test('the tick calls once, retries a missed call, then tells the family', async () => {
   writeJson('schedule.json', {});
   let n = 0;
-  net.on('/v1/convai/twilio/outbound-call', () => ({ success: true, conversation_id: `conv_t${++n}` }));
+  net.on('/v1/convai/twilio/outbound-call', (c) => ({ success: true, conversation_id: c.body.agent_id === 'agent_family' ? 'conv_family' : `conv_t${++n}` }));
   const minutesAfter = (m) => new Date(at('17:35').getTime() + m * 60_000);
 
   assert.equal((await tick(at('16:00'))).action, 'not time yet');
@@ -164,9 +184,9 @@ test('the tick calls once, retries a missed call, then tells the family', async 
   saveCall('conv_t2', { outcome: 'missed', processed_at: 'x' });
   const told = await tick(minutesAfter(45));
   assert.equal(told.action, 'no answer twice: family told');
-  assert.match(net.to('pushover')[0].body.title, /didn't answer/);
+  assert.match(spoken(familyCalls()[0]).message, /I rang Ruth twice tonight and she didn't pick up/);
   assert.equal((await tick(minutesAfter(65))).action, 'no answer twice');
-  assert.equal(net.to('pushover').length, 1);
+  assert.equal(familyCalls().length, 1);
   assert.equal(n, 2, 'never more than two calls a day');
 });
 

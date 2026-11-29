@@ -9,22 +9,18 @@ import { TEXT_MODEL, VISION_MODEL } from '../src/ollama.js';
 const p = profile();
 const rt = runtime.get();
 const CHECKS = {
-  elevenlabs: async () => `agent "${(await api('elevenlabs', `/v1/convai/agents/${rt.agent_id}`)).name}"`,
+  elevenlabs: async () => {
+    const agent = (await api('elevenlabs', `/v1/convai/agents/${rt.agent_id}`)).name;
+    const line = rt.family_agent_id ? (await api('elevenlabs', `/v1/convai/agents/${rt.family_agent_id}`)).name : null;
+    return `agent "${agent}"; ${line ? `family line "${line}"` : 'no family line yet (scripts/setup-agent.mjs)'}; `
+      + `family phone ${p.family_phone ? 'set' : 'not set ("family_phone" in the profile)'}`;
+  },
   ollama: async () => {
     const names = (await api('ollama', '/api/tags')).models.map((m) => m.name);
     const missing = [TEXT_MODEL, VISION_MODEL].filter((m) => !names.includes(m));
     return missing.length ? `reachable, but missing models: ${missing.join(', ')}` : `${TEXT_MODEL} and ${VISION_MODEL} available`;
   },
   typesafe: async () => `models: ${(await api('typesafe', '/v1/models')).models.map((m) => m.name).join(', ')}`,
-  pushover: async () => {
-    if (!p.pushover_user) return 'connected; add "pushover_user" to the profile to validate the family\'s key';
-    await api('pushover', '/1/users/validate.json', { method: 'POST', body: { user: p.pushover_user } });
-    return 'family user key is valid';
-  },
-  box: async () => {
-    await api('box', '/folders/0', { query: { fields: 'id,name' } });
-    return `signed in; Supper Call folders ${rt.box?.folders ? 'set up' : 'not set up yet (node scripts/box.mjs setup)'}`;
-  },
   pinecone: async () => `${(await api('pinecone', '/indexes', { headers: { 'X-Pinecone-Api-Version': '2026-07' } })).indexes?.length ?? 0} index(es)`,
   // The Apify connector only forwards Actor runs and datasets, so ask for a run
   // that can't exist: Apify's own "not found" proves the key and route work.

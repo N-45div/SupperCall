@@ -4,16 +4,12 @@
 //
 //   node scripts/connect.mjs                 every provider whose key is in .env
 //   node scripts/connect.mjs ollama typesafe just these
-//
-// Box signs in with OAuth, so add it in the Fly dashboard instead
-// (Sprites → Connectors → Box), with the same "supper-call" name prefix.
 import '../src/lib/env.js';
 
 const KEYS = {
   elevenlabs: 'ELEVENLABS_API_KEY',
   ollama: 'OLLAMA_API_KEY',
   typesafe: 'TYPESAFE_API_KEY',
-  pushover: 'PUSHOVER_APP_TOKEN',
   pinecone: 'PINECONE_API_KEY',
   apify: 'APIFY_TOKEN',
 };
@@ -32,7 +28,7 @@ const sprites = async (method, path, body) => {
 const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(KEYS);
 for (const provider of wanted) {
   const key = process.env[KEYS[provider]];
-  if (!KEYS[provider]) { console.log(`- ${provider}: not an API-key connector (Box uses the dashboard)`); continue; }
+  if (!KEYS[provider]) { console.log(`- ${provider}: not one of ${Object.keys(KEYS).join(', ')}`); continue; }
   if (!key) { console.log(`- ${provider}: skipped, ${KEYS[provider]} is not in .env`); continue; }
   const existing = await sprites('GET', `/v1/oauth/connections?provider=${provider}`);
   if (existing.data?.connections?.length) { console.log(`- ${provider}: already connected`); continue; }

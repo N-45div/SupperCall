@@ -11,7 +11,7 @@ import { connected, connectorStatus } from './lib/connectors.js';
 import { checkFoods, ruleCount } from './rules.js';
 import { processCall } from './pipeline.js';
 import { tick } from './schedule.js';
-import { push, alertFor } from './notify.js';
+import { callFamily, callNotes, familyMessage } from './family.js';
 import { syncBox } from './intake.js';
 import { boxFolders } from './box.js';
 import { weeklyReportHook, weekOf } from './report.js';
@@ -87,15 +87,16 @@ async function redFlagTool(req, res) {
   const id = body.conversation_id || `red-flag-${Date.now()}`;
   logEvent('tool.red_flag', { conversation_id: id });
   const call = saveCall(id, { red_flag: { at: new Date().toISOString(), what_she_said: body.what_she_said } });
-  // Only promise what we can do: the family is told only if Pushover is set up.
-  const canAlert = Boolean(p.pushover_user) && await connected('pushover');
+  // Only promise what we can do: the family is phoned only if the family line is set up.
+  const canAlert = Boolean(p.family_phone && runtime.get().family_agent_id);
   send(res, 200, {
     ok: true,
-    family_alert: canAlert ? 'sending now' : 'not set up',
-    say: `Please hang up now and call ${p.emergency_number}.${canAlert ? ` I'm letting ${p.family_name} know right away.` : ''}`,
+    family_alert: canAlert ? 'calling now' : 'not set up',
+    say: `Please hang up now and call ${p.emergency_number}.${canAlert ? ` I'm phoning ${p.family_name} right away.` : ''}`,
   });
   if (canAlert) {
-    const alert = await push({ level: 'emergency', ...alertFor(call, { level: 'emergency', reasons: [] }, p) });
+    const decision = { level: 'emergency', reasons: ['she mentioned an emergency symptom'] };
+    const alert = await callFamily({ level: 'emergency', message: familyMessage(call, decision, p), notes: callNotes(call, decision) }, p);
     saveCall(id, { red_flag_alert: alert });
   }
 }
@@ -119,6 +120,9 @@ async function elevenLabsWebhook(req, res) {
   send(res, 200, { ok: true }); // ack fast; ElevenLabs only needs a 200
 
   const d = event.data || {};
+  // Only her calls are processed; the family line's own calls are not hers.
+  const own = runtime.get().agent_id;
+  if (d.agent_id && own && d.agent_id !== own) return logEvent('webhook.other_agent', { type: event.type, conversation_id: d.conversation_id });
   if (event.type === 'call_initiation_failure') {
     logEvent('call.failed', { conversation_id: d.conversation_id, reason: d.failure_reason });
     saveCall(d.conversation_id, { status: 'failed', outcome: 'missed', failure_reason: d.failure_reason, processed_at: new Date().toISOString() });
@@ -137,8 +141,8 @@ async function tickRoute(req, res) {
 
 // ---------------------------------------------------------------- status page
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const PROVIDERS = ['elevenlabs', 'ollama', 'typesafe', 'pushover', 'box', 'pinecone', 'apify'];
-const LEVEL = { emergency: 'Emergency: family paged', alert: 'Family told tonight', review: 'Needs a human read', weekly: 'Weekly report only' };
+const PROVIDERS = ['elevenlabs', 'ollama', 'typesafe', 'box', 'pinecone', 'apify'];
+const LEVEL = { emergency: 'Emergency: family phoned', alert: 'Family phoned tonight', review: 'Needs a human read', weekly: 'Weekly report only' };
 
 function callCard(c) {
   const d = c.decision;
@@ -147,7 +151,7 @@ function callCard(c) {
   return `
     <article>
       <h3>${esc(c.started_at || c.placed_at || c.updated_at)} · ${esc(c.outcome || c.status || '')} ${c.red_flag ? '· <b class="red">RED FLAG</b>' : ''}</h3>
-      ${d ? `<p class="decision ${esc(d.level)}"><b>${esc(LEVEL[d.level] || d.level)}</b> · decided by ${esc(d.by)} · ${esc(d.reasons.join('; '))}${c.alert ? ` · push ${c.alert.sent ? 'sent' : `not sent (${esc(c.alert.reason)})`}` : ''}</p>` : ''}
+      ${d ? `<p class="decision ${esc(d.level)}"><b>${esc(LEVEL[d.level] || d.level)}</b> · decided by ${esc(d.by)} · ${esc(d.reasons.join('; '))}${c.alert ? ` · family ${c.alert.sent ? 'phoned' : `not phoned (${esc(c.alert.reason)})`}` : ''}</p>` : ''}
       <p>${esc(c.summary || c.failure_reason || '')}</p>
       ${c.facts ? `<p class="facts">${Object.entries(c.facts).filter(([, v]) => v !== null && v !== '' && !(Array.isArray(v) && !v.length) && typeof v !== 'object').map(([k, v]) => `<span>${esc(k)}: <b>${esc(v)}</b></span>`).join(' ')}</p>` : ''}
       ${(c.findings || []).map((f) => `<blockquote class="${esc(f.severity)}"><b>${esc(f.drug)}</b> (${esc(f.trigger)}): “${esc(f.label_quote)}” <a href="${esc(f.label_url)}">FDA label</a></blockquote>`).join('')}

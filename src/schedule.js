@@ -6,7 +6,7 @@
 import { profile, readJson, writeJson, logEvent } from './lib/store.js';
 import { placeCall } from './calls.js';
 import { refreshCall } from './pipeline.js';
-import { push } from './notify.js';
+import { callFamily, noAnswerMessage } from './family.js';
 
 export const RETRY_AFTER_MIN = 20; // wait this long before ringing again
 export const WINDOW_MIN = 180; // don't start a first call more than 3 h late
@@ -35,7 +35,7 @@ async function runTick(now, hooks) {
   let s = readJson('schedule.json', {});
   if (s.date !== date) s = { date, attempts: [] };
   const extras = {};
-  for (const [name, fn] of Object.entries(hooks)) { // Box sync, weekly report…
+  for (const [name, fn] of Object.entries(hooks)) { // the weekly report…
     try { extras[name] = await fn({ now, date, minutes, weekday, profile: p }); } catch (err) { extras[name] = { error: err.message.slice(0, 200) }; }
   }
   const done = (action, detail = {}) => {
@@ -61,11 +61,7 @@ async function runTick(now, hooks) {
     if (outcome === 'pending') return done('call in progress', { conversation_id: last.conversation_id });
     if (s.attempts.length >= 2) {
       if (!s.no_answer_alert) {
-        s.no_answer_alert = await push({
-          level: 'alert',
-          title: `${p.elder_name} didn't answer tonight`,
-          message: `Supper Call rang ${p.elder_name} twice and got no answer. It may be nothing, but you might want to give her a call.`,
-        });
+        s.no_answer_alert = await callFamily({ level: 'no_answer', message: noAnswerMessage(p) }, p);
         return done('no answer twice: family told', { alerted: s.no_answer_alert.sent });
       }
       return done('no answer twice');

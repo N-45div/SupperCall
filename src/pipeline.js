@@ -1,13 +1,14 @@
 // After every call: transcript → Ollama extraction → FDA label rules →
-// TypeSafe gate → Pushover. Each step that can't run (connector not added,
-// provider down) falls back and says so on the call record; nothing is lost.
+// TypeSafe gate → a phone call to the family. Each step that can't run
+// (connector not added, provider down) falls back and says so on the call
+// record; nothing is lost.
 import { api, connected } from './lib/connectors.js';
 import { profile, readJson, saveCall, logEvent } from './lib/store.js';
 import { recordFinishedCall, isMissed } from './calls.js';
 import { extractIntake, mergeFacts, transcriptText } from './extract.js';
 import { checkFoods, checkIntake } from './rules.js';
 import { askJev, decide, jevState } from './gate.js';
-import { push, alertFor } from './notify.js';
+import { callFamily, callNotes, familyMessage, CALL_FOR } from './family.js';
 import { TEXT_MODEL } from './ollama.js';
 
 const timed = async (fn) => { const t = Date.now(); const value = await fn(); return [value, Date.now() - t]; };
@@ -68,11 +69,17 @@ async function run(d, extra) {
   } else steps.gate = { by: 'fallback', note: 'TypeSafe connector not added' };
   const decision = decide({ facts, findings, redFlag: Boolean(call.red_flag), jev });
 
-  // 4. Tell the family, unless it can wait for the weekly report.
+  // 4. Phone the family if it matters tonight; otherwise the family page and
+  //    the weekly report carry it.
   let alert = null;
-  if (decision.level === 'emergency' && call.red_flag_alert?.sent) alert = { ...call.red_flag_alert, note: 'sent during the call' };
-  else if (decision.level !== 'weekly') alert = await push({ level: decision.level, ...alertFor({ ...call, facts, findings }, decision, p) });
-  steps.notify = alert ? { by: alert.sent ? 'pushover' : 'none', ...(alert.reason ? { note: alert.reason } : {}) } : { by: 'none', note: 'weekly report' };
+  if (decision.level === 'emergency' && call.red_flag_alert?.sent) alert = { ...call.red_flag_alert, note: 'called during her call' };
+  else if (CALL_FOR.has(decision.level)) {
+    const full = { ...call, facts, findings };
+    alert = await callFamily({ level: decision.level, message: familyMessage(full, decision, p), notes: callNotes(full, decision) }, p);
+  }
+  steps.notify = alert
+    ? { by: alert.sent ? 'family call' : 'none', ...(alert.reason || alert.note ? { note: alert.reason || alert.note } : {}) }
+    : { by: 'none', note: decision.level === 'review' ? 'flagged on the family page' : 'weekly report' };
 
   call = saveCall(id, { outcome: 'completed', facts, findings, jev, decision, alert, steps, processed_at: new Date().toISOString() });
   logEvent('call.processed', { conversation_id: id, level: decision.level, by: decision.by, alerted: Boolean(alert?.sent), findings: findings.map((f) => f.rule_id) });

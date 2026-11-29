@@ -1,5 +1,6 @@
-// Create or update the Supper Call voice agent, its two mid-call tools, and the
-// post-call webhook. Safe to re-run: it updates what already exists.
+// Create or update the Supper Call voice agent, its two mid-call tools, the
+// family line that phones the family, and the post-call webhook. Safe to
+// re-run: it updates what already exists.
 //
 //   node scripts/setup-agent.mjs --url https://<sprite-url>
 //   options: --phone +1XXXXXXXXXX   which imported Twilio number to call from
@@ -10,7 +11,7 @@
 import crypto from 'node:crypto';
 import { api, connectorMode } from '../src/lib/connectors.js';
 import { runtime } from '../src/lib/store.js';
-import { agentConfig, tools } from '../src/agent.js';
+import { agentConfig, familyAgentConfig, tools } from '../src/agent.js';
 
 const args = Object.fromEntries(process.argv.slice(2).join(' ').split('--').filter(Boolean)
   .map((p) => { const [k, ...v] = p.trim().split(/\s+/); return [k, v.join(' ') || true]; }));
@@ -48,6 +49,18 @@ if (agentId) {
   console.log(`• created agent ${agentId}`);
 }
 runtime.set({ agent_id: agentId });
+
+// 2b. The family line: the agent that phones the family (no tools, no webhook)
+const familyCfg = familyAgentConfig({ llm: args.llm, voiceId: args.voice });
+let familyId = rt.family_agent_id;
+if (familyId) {
+  await api('elevenlabs', `/v1/convai/agents/${familyId}`, { method: 'PATCH', body: familyCfg });
+  console.log(`• updated family line ${familyId}`);
+} else {
+  familyId = (await api('elevenlabs', '/v1/convai/agents/create', { method: 'POST', body: familyCfg })).agent_id;
+  console.log(`• created family line ${familyId}`);
+}
+runtime.set({ family_agent_id: familyId });
 
 // 3. Phone number to call from (must already be imported into ElevenLabs)
 const numbers = await api('elevenlabs', '/v1/convai/phone-numbers');

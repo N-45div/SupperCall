@@ -1,5 +1,5 @@
 // Placing calls, and turning a finished ElevenLabs conversation into a call
-// record. The heavier post-call work (Ollama, TypeSafe, Pushover) is in
+// record. The heavier post-call work (Ollama, TypeSafe, the family call) is in
 // pipeline.js and builds on what recordFinishedCall saves here.
 import { api } from './lib/connectors.js';
 import { profile, runtime, saveCall, logEvent } from './lib/store.js';

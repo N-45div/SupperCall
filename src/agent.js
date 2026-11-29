@@ -124,6 +124,48 @@ export function agentConfig({ toolIds = [], llm, voiceId, ttsModel } = {}) {
   };
 }
 
+// The family line: a second agent that phones the family when the gate says
+// so. Its opening is built in code (family.js); afterwards it may only repeat
+// what is in tonight's call notes.
+export const FAMILY_AGENT_NAME = 'Supper Call family line';
+
+export const FAMILY_PROMPT = `You are "Supper Call", the automated helper {{family_name}} set up to check in with {{elder_name}} each evening. You are phoning {{family_name}} now, and you have just said: "{{message}}"
+
+Notes from tonight's call with {{elder_name}}. These are the only facts you know:
+{{call_notes}}
+
+How you talk:
+- Short, calm, plain sentences. You are not a doctor, nurse or pharmacist, and you say so if asked.
+- Answer questions only from the notes. If the notes don't say, say you don't know, and that the full call is on the Supper Call page.
+- Medicine facts: only repeat a label line from the notes, word for word. Never tell anyone to stop, skip, change or double a dose. Medicine questions are for her pharmacist or doctor.
+- If this is an emergency, keep it very short: {{elder_name}} was told to call {{emergency_number}}, and {{family_name}} should call her now.
+- When {{family_name}} has no more questions, say goodbye.`;
+
+export const FAMILY_PLACEHOLDERS = {
+  family_name: 'Maya',
+  elder_name: 'Ruth',
+  emergency_number: '911',
+  message: "Hi Maya, it's Supper Call. Tonight's call with Ruth went fine.",
+  call_notes: 'No other notes.',
+};
+
+export function familyAgentConfig({ llm, voiceId, ttsModel } = {}) {
+  return {
+    name: FAMILY_AGENT_NAME,
+    tags: ['supper-call', 'hacksgiving', 'family-line'],
+    conversation_config: {
+      agent: {
+        first_message: '{{message}}',
+        language: 'en',
+        dynamic_variables: { dynamic_variable_placeholders: FAMILY_PLACEHOLDERS },
+        prompt: { prompt: FAMILY_PROMPT, llm: llm || 'gemini-2.5-flash', temperature: 0.2 },
+      },
+      tts: { voice_id: voiceId || 'cjVigY5qzO86Huf0OWal', model_id: ttsModel || 'eleven_v3_conversational' },
+      conversation: { max_duration_seconds: 240 },
+    },
+  };
+}
+
 // What we send with each call, from the elder's profile.
 export function dynamicVariables(profile) {
   const meds = profile.meds.filter((m) => m.approved !== false);

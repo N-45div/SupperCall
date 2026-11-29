@@ -12,7 +12,7 @@ process.env.DATA_DIR = dataDir;
 const TOKEN = 'test-tool-token';
 const SECRET = 'test-webhook-secret';
 const STATUS_KEY = 'test-status-key';
-writeFileSync(path.join(dataDir, 'runtime.json'), JSON.stringify({ tool_token: TOKEN, webhook_secret: SECRET, status_key: STATUS_KEY }));
+writeFileSync(path.join(dataDir, 'runtime.json'), JSON.stringify({ tool_token: TOKEN, webhook_secret: SECRET, status_key: STATUS_KEY, agent_id: 'agent_ruth' }));
 
 const { checkFoods, checkIntake } = await import('../src/rules.js');
 const { server } = await import('../src/server.js');
@@ -115,6 +115,15 @@ test('signed post-call webhook is recorded with label findings', async () => {
   assert.deepEqual(call.findings.map((f) => f.rule_id).sort(), ['glipizide-low-intake', 'simvastatin-grapefruit']);
   const page = await (await fetch(`${base}/?k=${STATUS_KEY}`)).text();
   assert.match(page, /caloric intake is deficient/);
+});
+
+test("the family line's own calls are not recorded as hers", async () => {
+  const event = { ...postCall, data: { ...postCall.data, conversation_id: 'conv_family_line', agent_id: 'agent_family' } };
+  const { raw, header } = signed(event);
+  const res = await fetch(`${base}/webhooks/elevenlabs`, { method: 'POST', headers: { 'ElevenLabs-Signature': header }, body: raw });
+  assert.equal(res.status, 200);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(readJson('calls/conv_family_line.json'), null);
 });
 
 test('status page is private without the key', async () => {

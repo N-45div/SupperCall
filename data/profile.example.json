@@ -2,6 +2,8 @@
   "elder_name": "Ruth",
   "family_name": "Maya",
   "emergency_number": "911",
+  "phone": "",
+  "family_phone": "",
   "timezone": "America/Los_Angeles",
   "call_time": "17:30",
   "meds": [
