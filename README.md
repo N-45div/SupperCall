@@ -210,6 +210,7 @@ npm start    # run locally on :8080 (uses the keys in .env directly)
 ## Status (Nov 29)
 
 - **Verified live on the Sprite:**
+  - a real evening call to a phone (144 s): mid-call food checks, the **signed webhook**, extraction by the model on the Sprite (8 s), TypeSafe, a Pushover note, and memory notes saved;
   - every connector, through `doctor`;
   - TypeSafe answers on calls and fridges;
   - an Apify search near Oakland (4 real places, 27–42 s, $0.02–0.03);
@@ -219,8 +220,7 @@ npm start    # run locally on :8080 (uses the keys in .env directly)
   - a real fridge photo end to end (read → TypeSafe 89% → Apify → Pushover);
   - Pinecone memory through the connector: notes saved in about 1 s; "her leg is sore" recalls the knee note, "Joan" recalls Joan, and "her grandson" (never mentioned) recalls nothing.
 - **Not yet verified:**
-  - a real evening call end to end, including the webhook signature;
-  - the family line and the fridge ringing a real phone.
+  - the family line and the fridge ringing a real phone (the first real call was an ordinary day, so nobody was phoned).
 - **Limits:**
   - the rules cover 20 US medicines, and are not a full interaction checker;
   - the small model on the Sprite can miss soft signals ("lonely"), which TypeSafe still reads in the full transcript;
