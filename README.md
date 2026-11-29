@@ -23,6 +23,8 @@ Built for Fly.io **Hacksgiving** (Nov 2026). Everything runs on one Fly.io **Spr
 
 When Maya picks up, the **family line** (a second voice agent) tells her what happened and answers her questions, but only from tonight's call notes.
 
+**It remembers.** After each call a few short notes go to Pinecone: what she ate, and what she said was bothering her. The next evening, Supper Call follows up: *"Last Thursday you said Joan was away. Is she back yet?"* Mid-call, when Ruth says her leg is sore, the agent's recall tool searches those notes by meaning and finds "my knee hurt after gardening" from five days ago.
+
 **The family page**, served by the Sprite, is where Maya keeps things up to date:
 - **Her medicines.** Snap the pill bottle. The label is read on the Sprite, the name is checked against RxNorm, and it waits as a draft. Supper Call ignores it until Maya presses Approve.
 - **Her calls.** What she ate, the label quotes, the question for her pharmacist, and how each decision was made.
@@ -46,12 +48,13 @@ When Maya picks up, the **family line** (a second voice agent) tells her what ha
                                                      │  her call time yet? (her time zone)
                                                      ▼
               ElevenLabs + Twilio voice agent ──────▶ Ruth's phone
-                 │  mid-call tools on the Sprite: check_foods (FDA label rules), raise_red_flag
+                 │  mid-call tools on the Sprite: check_foods (FDA label rules), recall (Pinecone), raise_red_flag
                  ▼  post-call webhook (HMAC-signed), or the next tick polls for it
    Sprite: transcript → Ollama on the Sprite (facts) → 20 FDA label rules → TypeSafe Jev
                  │
-     ┌───────────┼──────────────────────┬───────────────────────────┐
-  weekly report  Pushover note to Maya   family line phones Maya     (emergency: both at once, mid-call)
+     ┌───────────┼──────────────────────┬───────────────────────────┬──────────────────────┐
+  weekly report  Pushover note to Maya   family line phones Maya     notes → Pinecone memory
+                                         (emergency: both at once, mid-call)
 
  Family page on the Sprite (/?k=<private key>)
    bottle photo → Ollama on the Sprite → RxNorm → draft → Maya approves
@@ -69,7 +72,7 @@ When Maya picks up, the **family line** (a second voice agent) tells her what ha
 | **ElevenLabs + Twilio** | Three voice agents: Supper Call (calls Ruth), the family line (calls Maya), and the fridge (calls Maya, in a different voice). |
 | **Pushover** | Notes on Maya's phone, with the label line and a link to the family page. |
 | **Apify** | A saved Google Maps search task: senior lunch programs and food banks near her. |
-| **Pinecone** | Connected and health-checked. Memory across calls ("last week your soup tasted metallic") is the next step and isn't built yet. |
+| **Pinecone** | Memory across calls. Short notes from each call and fridge check go to an index that embeds the text itself (llama-text-embed-v2). Before a call, her recent worries become follow-ups; during a call, the recall tool searches by meaning. The index is created through the connector on first use. |
 | **NLM RxNorm, openFDA / DailyMed** | Brand and misspelled names → generic ingredient; the label text the rules quote. |
 
 ## Safety rules
@@ -80,11 +83,13 @@ When Maya picks up, the **family line** (a second voice agent) tells her what ha
 - **Honest about what it is.** Every call opens with "the automated helper your family set up"; the fridge says it is Supper Call speaking for the fridge.
 - **Nothing new is used until a person approves it.** A medicine read from a photo is a draft until the family presses Approve.
 - **Hard rules are code; the model only judges the soft cases.** A label warning always reaches the family; TypeSafe decides only what the rules can't see.
+- **Memory holds her day, not medicine.** Notes say what she ate and what she said; the agent never repeats anything about medicines from memory.
 
 ## Privacy and security
 
 - **No API keys on the Sprite.** They are stored once as Sprites connectors (`scripts/connect.mjs`), and Fly adds them to requests at the gateway.
-- **Transcripts, bottle photos and fridge photos are read by the model on the Sprite.**
+- **Bottle and fridge photos never leave the Sprite**; the model there reads them, and transcripts too.
+- **What does leave:** ElevenLabs runs the calls; the transcript goes to TypeSafe for the decision; short notes (what she ate, what she said was bothering her, how her fridge looked) go to Pinecone for memory; only her area goes to Apify.
 - **The family page needs a private key.** Mid-call tools need a shared token, `/tick` needs its own token, and post-call webhooks must carry a valid HMAC signature.
 - **Her data stays on the Sprite's disk** as JSON files, git-ignored: her profile, calls and photos.
 
@@ -102,7 +107,7 @@ TYPESAFE_API_KEY=...
 PUSHOVER_APP_TOKEN=...
 APIFY_TOKEN=...
 OLLAMA_API_KEY=...       # optional: cloud fallback
-PINECONE_API_KEY=...     # optional
+PINECONE_API_KEY=...     # memory across calls (optional)
 ```
 
 **2. Turn the keys into Sprites connectors.** They are granted only to Sprites whose name starts with `supper-call`:
@@ -192,12 +197,13 @@ No dependencies: plain Node 22.
 | `src/notify.js`, `src/family.js` | Pushover notes; phone calls to the family |
 | `src/meds.js` | Bottle photo → RxNorm → draft → approve |
 | `src/fridge.js`, `src/places.js` | The talking fridge; the Apify search |
+| `src/memory.js` | Notes to Pinecone after each call; follow-ups before the next; the recall tool |
 | `src/calls.js` | Placing her call; a finished conversation → a call record |
 | `src/schedule.js`, `src/report.js` | The tick (call time, retry, no answer twice); the weekly report |
 | `src/lib/connectors.js` | One way to call every API: the Sprites gateway on the Sprite, direct keys on a laptop |
 
 ```bash
-npm test     # 34 tests; every API is stubbed, nothing touches the network
+npm test     # 40 tests; every API is stubbed and .env isn't loaded, so nothing touches the network
 npm start    # run locally on :8080 (uses the keys in .env directly)
 ```
 
@@ -210,15 +216,15 @@ npm start    # run locally on :8080 (uses the keys in .env directly)
   - a Pushover note received on a phone;
   - bottle photo → RxNorm on the local model (~11 s);
   - transcript extraction on the local model (~8 s once loaded);
-  - a real fridge photo end to end (read → TypeSafe 89% → Apify → Pushover).
+  - a real fridge photo end to end (read → TypeSafe 89% → Apify → Pushover);
+  - Pinecone memory through the connector: notes saved in about 1 s; "her leg is sore" recalls the knee note, "Joan" recalls Joan, and "her grandson" (never mentioned) recalls nothing.
 - **Not yet verified:**
   - a real evening call end to end, including the webhook signature;
   - the family line and the fridge ringing a real phone.
-- **Not built:**
-  - Pinecone memory across calls.
 - **Limits:**
   - the rules cover 20 US medicines, and are not a full interaction checker;
-  - the small model on the Sprite can miss soft signals ("lonely"), which TypeSafe still reads in the full transcript.
+  - the small model on the Sprite can miss soft signals ("lonely"), which TypeSafe still reads in the full transcript;
+  - recall by meaning is weak for feelings: "feeling lonely" doesn't find "it's been quiet". Names and things she mentioned work well.
 
 **Not medical advice.** Supper Call writes down questions for a pharmacist or doctor; it doesn't answer them.
 
