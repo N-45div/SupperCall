@@ -232,4 +232,4 @@ npm start    # run locally on :8080 (uses the keys in .env directly)
 
 ## License
 
-MIT
+The code is [MIT](LICENSE). The fridge photo in `docs/` keeps its own license, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) (credited above).
