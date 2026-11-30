@@ -245,6 +245,7 @@ npm start    # run locally on :8080 (uses the keys in .env directly)
 ## Status (Nov 30)
 
 - **Verified live on the Sprite, with real phone calls:**
+  - **a call started by the Fly Machine's tick, with no one pressing anything** (57 s, 30 Nov, 06:03 UTC): the tick woke the Sprite at her call time, the Sprite placed the call, and she said she was fasting. Gemma on the Sprite read 0 meals, her glipizide label's low-intake rule and TypeSafe (low intake 91%) made it an alert, and the push and the family line went out. This test also found the tick Machine stopped after the Sprite moved, so `scripts/schedule.mjs` now starts it;
   - an ordinary evening call (144 s): mid-call food checks, the **signed webhook**, extraction by the model on the Sprite (8 s), TypeSafe, and memory notes saved;
   - a grapefruit call (139 s): the agent caught her simvastatin warning mid-call, the label rule made it an alert, a Pushover note went out, and the **family line phoned** (104 s), read both labels word for word and answered a follow-up question from the notes;
   - the **talking fridge phoning** after a photo, twice: it named the nearest senior center, read out its address and phone number, declined to give diet advice, and, when Maya asked which place was best, named the best-rated one from the Google ratings Apify found (Downtown Oakland Senior Center, 4.8 from 56 reviews);
@@ -256,9 +257,8 @@ npm start    # run locally on :8080 (uses the keys in .env directly)
   - transcript extraction on the local model (~8 s once loaded);
   - a real fridge photo end to end (read → TypeSafe 89% → Apify → Pushover);
   - Pinecone memory through the connector: notes saved in about 1 s; "her leg is sore" recalls the knee note, "Joan" recalls Joan, and "her grandson" (never mentioned) recalls nothing.
-- **Not yet verified:**
-  - the nightly call started by the Fly Machine's tick at her call time (the real calls so far were placed with `scripts/call.mjs`).
 - **Limits:**
+  - one Gemma reading took 43 s on a cold start (8 s once loaded); the call goes on regardless, since reading happens after it;
   - the rules cover 20 US medicines, and are not a full interaction checker;
   - the small model on the Sprite can miss soft signals ("lonely"), which TypeSafe still reads in the full transcript;
   - recall by meaning is weak for feelings: "feeling lonely" doesn't find "it's been quiet". Names and things she mentioned work well.
