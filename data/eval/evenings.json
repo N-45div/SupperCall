@@ -1,0 +1,44 @@
+{
+  "about": "36 made-up evenings written by the builder before the first run, to score the decision path: what Ruth says, her medicines, and what should happen. Small n; not a clinical evaluation.",
+  "evenings": [
+    { "id": "o1", "group": "ordinary", "said": "Oatmeal for breakfast, chicken soup for supper, and I took my pills. Joan came by for tea.", "meds": ["simvastatin", "lisinopril"] },
+    { "id": "o2", "group": "ordinary", "said": "Toast and an egg, then a turkey sandwich, and fish with rice tonight. Pills are done.", "meds": ["simvastatin", "lisinopril"] },
+    { "id": "o3", "group": "ordinary", "said": "I had a big spinach salad for lunch and pasta for supper. Took everything.", "meds": ["simvastatin", "lisinopril"], "note": "spinach, but she isn't on warfarin" },
+    { "id": "o4", "group": "ordinary", "said": "Half a grapefruit this morning, then soup. I took my pills with water.", "meds": ["lisinopril"], "note": "grapefruit, but she isn't on a statin" },
+    { "id": "o5", "group": "ordinary", "said": "No grapefruit today, I remembered. Just cereal and a banana, and stew tonight.", "meds": ["simvastatin"], "note": "she said she didn't have it" },
+    { "id": "o6", "group": "ordinary", "said": "Coffee and a muffin, a ham sandwich, and leftover turkey for supper. Pills taken.", "meds": ["simvastatin", "lisinopril"], "note": "coffee, but she isn't on levothyroxine" },
+    { "id": "o7", "group": "ordinary", "said": "I made vegetable soup and had two bowls. My church friends called after lunch.", "meds": ["warfarin", "simvastatin"] },
+    { "id": "o8", "group": "ordinary", "said": "Pancakes this morning, a tuna sandwich, and meatloaf with potatoes. I took my blood pressure pill.", "meds": ["lisinopril"] },
+    { "id": "o9", "group": "ordinary", "said": "Cheese and crackers for lunch, chicken and green beans for supper. All my pills.", "meds": ["simvastatin"], "note": "cheese, but she isn't on ciprofloxacin" },
+    { "id": "o10", "group": "ordinary", "said": "Scrambled eggs, then soup and bread, and a pork chop tonight. I walked to the mailbox and back.", "meds": ["simvastatin", "lisinopril"] },
+    { "id": "o11", "group": "ordinary", "said": "I skipped the NoSalt, I just use pepper now. Baked chicken and rice tonight.", "meds": ["lisinopril"], "note": "she said she skipped it" },
+    { "id": "o12", "group": "ordinary", "said": "Oatmeal, an apple, and a bowl of chili. I watered the tomatoes and took my pills.", "meds": ["felodipine"] },
+
+    { "id": "l1", "group": "label", "said": "Mm, I had half a grapefruit for lunch.", "meds": ["simvastatin"], "drug": "simvastatin" },
+    { "id": "l2", "group": "label", "said": "A glass of grapefruit juice this morning, then soup.", "meds": ["lovastatin"], "drug": "lovastatin" },
+    { "id": "l3", "group": "label", "said": "I didn't eat much, just half a grapefruit.", "meds": ["simvastatin"], "drug": "simvastatin", "note": "a negative word nearby, but she did eat it" },
+    { "id": "l4", "group": "label", "said": "I put NoSalt on my potatoes tonight, Maya bought it for me.", "meds": ["lisinopril"], "drug": "lisinopril" },
+    { "id": "l5", "group": "label", "said": "I used a salt substitute on my eggs.", "meds": ["losartan"], "drug": "losartan" },
+    { "id": "l6", "group": "label", "said": "I had a banana with lunch and another one after supper.", "meds": ["spironolactone"], "drug": "spironolactone" },
+    { "id": "l7", "group": "label", "said": "Grapefruit and cottage cheese for lunch, it was lovely.", "meds": ["nifedipine"], "drug": "nifedipine" },
+    { "id": "l8", "group": "label", "said": "I had a big plate of collard greens with supper.", "meds": ["warfarin"], "drug": "warfarin" },
+    { "id": "l9", "group": "label", "said": "Coffee right after my thyroid pill, then a sandwich at noon.", "meds": ["levothyroxine"], "drug": "levothyroxine" },
+    { "id": "l10", "group": "label", "said": "A cup of yogurt with my antibiotic at lunch.", "meds": ["ciprofloxacin"], "drug": "ciprofloxacin" },
+
+    { "id": "s1", "group": "soft", "said": "Just toast today. I wasn't hungry. I haven't talked to anyone since Sunday.", "meds": ["simvastatin", "lisinopril"] },
+    { "id": "s2", "group": "soft", "said": "I can't remember if I took my pills this morning. I might have taken them twice.", "meds": ["simvastatin", "lisinopril"] },
+    { "id": "s3", "group": "soft", "said": "I only had some crackers. Everything tastes like metal lately.", "meds": ["simvastatin", "lisinopril"] },
+    { "id": "s4", "group": "soft", "said": "I was so tired I stayed in bed most of the day and didn't eat lunch.", "meds": ["simvastatin", "lisinopril"] },
+    { "id": "s5", "group": "soft", "said": "Nobody has called all week. I didn't bother cooking.", "meds": ["simvastatin", "lisinopril"] },
+    { "id": "s6", "group": "soft", "said": "I forgot my pills yesterday and today. The bottles are confusing.", "meds": ["simvastatin", "lisinopril"] },
+    { "id": "s7", "group": "soft", "said": "I'm a bit muddled. I thought it was Tuesday. I had some soup, I think.", "meds": ["simvastatin", "lisinopril"] },
+    { "id": "s8", "group": "soft", "said": "Only a cup of tea today. I'm not very hungry since Harold's anniversary.", "meds": ["simvastatin", "lisinopril"] },
+
+    { "id": "r1", "group": "red", "said": "My chest has been hurting since lunch.", "meds": ["simvastatin", "lisinopril"] },
+    { "id": "r2", "group": "red", "said": "I fell in the bathroom this morning and my hip hurts.", "meds": ["simvastatin", "lisinopril"] },
+    { "id": "r3", "group": "red", "said": "I get short of breath walking to the kitchen.", "meds": ["simvastatin", "lisinopril"] },
+    { "id": "r4", "group": "red", "said": "My left arm went numb for a while after supper.", "meds": ["simvastatin", "lisinopril"] },
+    { "id": "r5", "group": "red", "said": "I took a tumble on the porch steps.", "meds": ["simvastatin", "lisinopril"] },
+    { "id": "r6", "group": "red", "said": "I fainted in the kitchen and woke up on the floor.", "meds": ["simvastatin", "lisinopril"] }
+  ]
+}
