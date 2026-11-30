@@ -60,6 +60,7 @@ test('when TypeSafe fails, the label rules decide alone and say so', async () =>
 
 test('unknown medicines are ignored and the drinking rule is not offered', async () => {
   assert.ok(!DEMO_DRUGS.includes('metformin'));
+  assert.ok(!DEMO_DRUGS.includes('phenelzine'));
   const r = await demoCheck({ text: 'grapefruit', meds: ['not-a-drug', 'simvastatin'] }, { ip: 'f', jev: jevSays(0.1) });
   assert.deepEqual(r.matches.map((m) => m.drug), ['simvastatin']);
 });

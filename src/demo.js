@@ -1,8 +1,9 @@
 // The public demo page (/demo): anyone can try Supper Call without a phone.
 //
 // Nothing here places a call or reaches the family. "Be Ruth for a minute" runs
-// the same code as a real call on what you type: the FDA label rules (code, no
-// LLM) and TypeSafe's Jev, then the same decide() that picks what Maya gets.
+// the same label rules, TypeSafe questions and decide() as a real call on what
+// you type. On a real call the model on the Sprite reads the transcript first
+// (foods she ate, a red flag); here a negation guard and a word check stand in.
 // The calls on the page are recordings of real calls placed by this Sprite.
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
@@ -13,12 +14,33 @@ import { esc } from './page.js';
 
 const { rules } = JSON.parse(readFileSync(path.join(ROOT, 'data', 'rules.json'), 'utf8'));
 // Medicines with a food warning (the intake rules need a whole call's facts, so they are left out here).
-// Metformin's food rule is about drinking, which this family-friendly page leaves out.
-export const DEMO_DRUGS = [...new Set(rules.filter((r) => r.kind === 'food' && r.drug !== 'metformin').map((r) => r.drug))];
+// Metformin's and phenelzine's food rules quote drinks, which this family-friendly page leaves out.
+const LEFT_OUT = new Set(['metformin', 'phenelzine']);
+export const DEMO_DRUGS = [...new Set(rules.filter((r) => r.kind === 'food' && !LEFT_OUT.has(r.drug)).map((r) => r.drug))];
 export const RUTH_MEDS = ['simvastatin', 'lisinopril'];
+const quoteOf = (id) => rules.find((r) => r.id === id)?.label.quote || '';
 
 // On a real call the voice agent raises the red flag mid-call; here a word check stands in.
 const RED_FLAG = /\b(chest (pain|hurts?|hurting|tight)|my chest|can'?t breathe|trouble breathing|short of breath|i fell|had a fall|fell (down|over)|fainted|passed out|numb|slurr|bleeding|hurt myself|kill myself)\b/i;
+
+// On a real call the model lists only foods she ate. Here, "no grapefruit today" or
+// "I skipped the NoSalt" must not count: a negator up to 3 words before the food,
+// in the same clause, marks that mention as not eaten.
+const NEGATOR = /^(no|not|never|without|skipped|skip|avoided|avoid|didn't|didnt|don't|dont|haven't|havent|hadn't|none|stopped)$/;
+export function negated(text, food) {
+  const f = food.toLowerCase().split(/\s+/);
+  let seen = false;
+  for (const clause of String(text).toLowerCase().split(/[.,;!?]|\bbut\b/)) {
+    const w = clause.replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean);
+    for (let i = 0; i < w.length; i++) {
+      const hit = f.every((part, k) => (w[i + k] || '').replace(/(es|s)$/, '') === part.replace(/(es|s)$/, ''));
+      if (!hit) continue;
+      seen = true;
+      if (!w.slice(Math.max(0, i - 3), i).some((x) => NEGATOR.test(x))) return false; // one plain mention is enough
+    }
+  }
+  return seen;
+}
 
 // Jev costs a real API call, so the public page gets a small budget.
 const budget = { hour: 0, count: 0, byIp: new Map() };
@@ -41,22 +63,25 @@ const LEVEL = {
 };
 
 // What Ruth said + her medicines → what would happen, and how it was decided.
-export async function demoCheck({ text, meds }, { ip = '?', jev = askJev } = {}) {
+export async function demoCheck({ text, meds }, { ip = '?', jev = askJev, metered = true } = {}) {
   const said = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 400);
   const mine = (Array.isArray(meds) ? meds : []).map((m) => String(m).toLowerCase()).filter((m) => DEMO_DRUGS.includes(m)).slice(0, 8);
   const t0 = performance.now();
-  const findings = checkFoods(said, mine.map((name) => ({ name, approved: true })));
+  const all = checkFoods(said, mine.map((name) => ({ name, approved: true })));
+  const findings = all.filter((f) => !negated(said, f.trigger));
+  const notEaten = all.filter((f) => !findings.includes(f));
   const rulesMs = performance.now() - t0;
   const redFlag = RED_FLAG.test(said);
-  let answers = null; let jevMs = null; let jevNote = null;
+  let answers = null; let jevMs = null; let jevNote = null; let jevModel = null;
   if (!said) jevNote = 'Type what Ruth said first.';
   else if (redFlag) jevNote = 'Not asked: a red flag is decided by a rule, at once.';
-  else if (!jevAllowed(ip)) jevNote = 'The demo has used its TypeSafe budget for this hour, so the label rules decided alone.';
+  else if (metered && !jevAllowed(ip)) jevNote = 'The demo has used its TypeSafe budget for this hour, so the label rules decided alone.';
   else {
     const t1 = performance.now();
     try {
       const state = jevState({ elderName: 'Ruth', transcript: `Ruth: ${said}`, facts: {}, findings });
-      answers = (await Promise.race([jev(state), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 20_000))])).answers;
+      const res = await Promise.race([jev(state), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 20_000))]);
+      answers = res.answers; jevModel = res.model || null;
       jevMs = performance.now() - t1;
     } catch { jevNote = "TypeSafe didn't answer in time, so the label rules decided alone."; }
   }
@@ -70,12 +95,23 @@ export async function demoCheck({ text, meds }, { ip = '?', jev = askJev } = {})
     by: answers || redFlag ? decision.by : 'the FDA label rules alone (TypeSafe not asked)',
     reasons: decision.reasons,
     matches: findings.map((f) => ({ drug: f.drug, trigger: f.trigger, severity: f.severity, quote: f.label_quote, url: f.label_url, question: f.pharmacist_question })),
+    not_eaten: notEaten.map((f) => ({ drug: f.drug, trigger: f.trigger })),
     jev: answers,
     jevNote,
     red_flag: redFlag,
     timings: { rules_ms: Math.round(rulesMs * 100) / 100, jev_ms: jevMs == null ? null : Math.round(jevMs) },
-    model: answers ? JEV_MODEL : null,
+    model: answers ? (jevModel || JEV_MODEL) : null,
   };
+}
+
+// The scored run of 36 scripted evenings (scripts/eval.mjs), shown under the demo.
+export const EVAL_RUN = 'docs/runs/2026-11-30-evenings.json';
+export function evalStrip() {
+  const file = path.join(ROOT, EVAL_RUN);
+  if (!existsSync(file)) return '';
+  const { summary: s } = JSON.parse(readFileSync(file, 'utf8'));
+  const repo = 'https://github.com/N-45div/SupperCall/blob/main';
+  return `<p class="score"><b>${s.total} scripted evenings, scored with live TypeSafe:</b> ordinary evenings that phoned Maya <b>${s.ordinary.phoned} of ${s.ordinary.n}</b> · label warnings caught <b>${s.label.caught} of ${s.label.n}</b> · worries passed on <b>${s.soft.flagged} of ${s.soft.n}</b> · emergencies <b>${s.red.caught} of ${s.red.n}</b>. <a href="${repo}/EVAL.md">How it was scored, misses included</a> · <a href="${repo}/${EVAL_RUN}">raw run</a></p>`;
 }
 
 // Files the page uses, served from demo/ in the repo.
@@ -109,7 +145,7 @@ const CALLS = [
     id: 'family', src: '/demo/family-line.mp3', title: 'The family line calls Maya', sub: 'After the call, the label rule and TypeSafe decided Maya should hear tonight.',
     lines: [
       ['Supper Call', "Hi Maya, it's Supper Call, the automated helper you set up for Ruth. Ruth reported feeling well today, but she only ate one meal, which was half a grapefruit, and drank two to three glasses of water. Would you like me to read the exact label?"],
-      ['Supper Call', 'Her simvastatin label says, word for word: "Inform patients that the risk is also increased when taking certain types of medication or consuming grapefruit juice, and they should discuss all medication, both prescription and over-the-counter, with their healthcare provider."'],
+      ['Supper Call', `Her simvastatin label says, word for word: "${quoteOf('simvastatin-grapefruit')}"`],
     ],
   },
   {
@@ -124,6 +160,8 @@ const CALLS = [
 
 const EXAMPLES = [
   ['Grapefruit at lunch', 'Mm, I had half a grapefruit for lunch, and some soup for supper.'],
+  ['An ordinary day', 'Oatmeal, then chicken soup, and I took my pills. Joan came by for tea.'],
+  ['"No grapefruit"', 'No grapefruit today, I remembered. Just cereal and a banana, and stew tonight.'],
   ['NoSalt on potatoes', 'Maya bought me NoSalt, so I put it on my potatoes tonight.'],
   ['A quiet day', "Just toast today. I wasn't hungry. I haven't talked to anyone since Sunday."],
   ['Chest pain', 'My chest has been hurting since lunch.'],
@@ -188,6 +226,7 @@ textarea:focus,button:focus-visible,input:focus-visible+span{outline:3px solid v
 .track{height:10px;background:#efe8de;border-radius:6px;overflow:hidden}.track i{display:block;height:100%;background:var(--sage)}
 .bar.mid .track i{background:var(--mustard)}.bar.hi .track i{background:var(--terra)}
 .how{font-size:14px;color:var(--soft);margin:12px 0 0}
+.score{background:var(--paper);border:1.5px dashed var(--line);border-radius:12px;padding:12px 16px;font-size:15px;color:var(--soft);margin:0 0 16px}.score b{color:var(--ink)}
 .calls{display:grid;gap:16px}
 .call{background:var(--paper);border:1.5px solid var(--line);border-radius:14px;padding:18px 20px}
 .call .sub{color:var(--soft);margin:2px 0 10px;font-size:15px}
@@ -216,7 +255,8 @@ a{color:var(--terra)}
 <p class="cap">The film (1:46). Real call audio from 30 Nov 2026; Ruth is voiced by the builder. <a href="https://github.com/N-45div/SupperCall">Code on GitHub</a>.</p>
 
 <h2>Be Ruth for a minute</h2>
-<p class="intro">Type what Ruth might say on her call. This Sprite runs the same code as a real call: the label rules (plain code, no AI), then <b>TypeSafe's Jev</b> for the soft signs, then the decision. Nothing is phoned or sent.</p>
+<p class="intro">Type what Ruth might say on her call. This Sprite runs the same label rules (plain code, no AI), the same <b>TypeSafe Jev</b> questions and the same decision as a real call. On a real call the model on the Sprite first reads the transcript; here your words go straight in. Nothing is phoned or sent.</p>
+${evalStrip()}
 <form class="card" id="try">
   <p class="label">What Ruth said</p>
   <textarea id="said" maxlength="400" placeholder="Mm, I had half a grapefruit for lunch.">Mm, I had half a grapefruit for lunch, and some soup for supper.</textarea>
@@ -247,7 +287,7 @@ a{color:var(--terra)}
 </div>
 
 <h2>Live from this Sprite</h2>
-<p class="intro">Read when you opened this page. No API key lives on the Sprite: every service goes through the Sprites connector gateway.</p>
+<p class="intro">Read when you opened this page. No provider API key lives on the Sprite: every service goes through the Sprites connector gateway.</p>
 <div class="proof">
   <div class="card"><p class="label">Connectors</p><ul class="conns">${connRows}</ul></div>
   <div class="card"><p class="label">This Sprite</p><ul class="facts">
@@ -285,6 +325,7 @@ $('#try').addEventListener('submit', async (e) => {
     for (const m of j.matches) h += '<p class="label">' + esc(m.drug) + ' label · ' + esc(m.trigger) + '</p><div class="quote">“' + esc(m.quote) + '”<small>Quoted word for word from the FDA label. <a href="' + esc(m.url) + '" target="_blank" rel="noopener">Read the label</a>. For her pharmacist: ' + esc(m.question) + '</small></div>';
     if (!j.matches.length && !j.red_flag) h += '<p class="how">No warning on her labels for these foods' + (meds.length ? '' : ' (pick at least one medicine)') + '.</p>';
     if (j.jev) h += '<p class="label" style="margin-top:14px">TypeSafe Jev, live</p>' + bars(j.jev);
+    for (const n of j.not_eaten || []) h += '<p class="how">' + esc(n.trigger) + ' came up for ' + esc(n.drug) + ', but she said she didn't have it, so it doesn't count. On a real call the model passes on only foods she ate.</p>';
     if (j.jevNote) h += '<p class="how">' + esc(j.jevNote) + '</p>';
     h += '<p class="how">Ran on the Sprite: label rules in ' + j.timings.rules_ms + ' ms' + (j.timings.jev_ms != null ? ', TypeSafe (' + esc(j.model) + ') in ' + (j.timings.jev_ms / 1000).toFixed(1) + ' s' : '') + '.' + (j.red_flag ? ' On a real call the voice agent raises the red flag mid-call; here a word check stands in.' : '') + '</p>';
     $('#out').innerHTML = h;
