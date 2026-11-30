@@ -1,15 +1,21 @@
 # Supper Call
 
-**An evening phone call for an older adult who lives alone. It asks what she ate, drank and took, checks her answers against the food warnings on her own medicine labels, and tells her family only when it matters. Her fridge can phone them too.**
+[![tests](https://github.com/N-45div/SupperCall/actions/workflows/test.yml/badge.svg)](https://github.com/N-45div/SupperCall/actions/workflows/test.yml) [![live demo](https://img.shields.io/badge/live_demo-try_it,_no_login-c2562b)](https://supper-call-app-b62uc.sprites.app/demo) [![license: MIT](https://img.shields.io/badge/license-MIT-3a2a35)](LICENSE)
 
-Built for Fly.io **Hacksgiving** (Nov 2026). Everything runs on one Fly.io **Sprite** that sleeps between calls, with **Sprites connectors** for ElevenLabs, Ollama, TypeSafe, Pushover, Pinecone and Apify, so no API key lives on the machine.
+**Every evening it phones Ruth, who lives alone. It asks what she ate and took, checks her answers against the food warnings on her own medicine labels, word for word, and phones her family only when it matters. Her fridge can phone them too.**
+
+One Fly.io **Sprite** that sleeps between calls, built for Fly.io **Hacksgiving** (Nov 2026). Six **Sprites connectors** (TypeSafe, Pinecone, Apify, Ollama, ElevenLabs, Pushover), so no provider API key is on the machine. Any phone works; she needs no app.
+
+**[Try it, no login](https://supper-call-app-b62uc.sprites.app/demo)** · [Film (1:46)](https://supper-call-app-b62uc.sprites.app/demo) · [36 evenings, scored](EVAL.md) · [Every claim, with its evidence](#every-claim-with-its-evidence)
+
+> **36 scripted evenings, live TypeSafe:** ordinary evenings that phoned the family **0 of 12** · label warnings caught **10 of 10** · worries passed on **8 of 8** · emergencies **5 of 6** (the miss is explained in [EVAL.md](EVAL.md)). Raw run: [`docs/runs/2026-11-30-evenings.json`](docs/runs/2026-11-30-evenings.json)
 
 ## For judges: try it in a minute, no phone and no login
 
 **[supper-call-app-b62uc.sprites.app/demo](https://supper-call-app-b62uc.sprites.app/demo)** (if the Sprite is asleep, the first load takes about 20 seconds)
 
 1. **Watch the film** (1:46) at the top. Its call audio is real.
-2. **Be Ruth for a minute.** Type what she ate, tick her medicines, press *Check it*. The Sprite runs the same code as a real call: the FDA label rules, then **TypeSafe's Jev live**, then the decision. It shows the label word for word and exactly what Maya would get. Nothing is phoned or sent.
+2. **Be Ruth for a minute.** Type what she ate, tick her medicines, press *Check it*. The Sprite runs the same label rules, **TypeSafe Jev** questions (live) and decision as a real call; only the step where the model reads the transcript is skipped. It shows the label word for word and exactly what Maya would get. Click **An ordinary day**: nothing is sent. Nothing is ever phoned from the demo.
 3. **Hear the real calls**, placed by this Sprite on 30 Nov 2026: Ruth's evening call, the family line reading her simvastatin label to Maya, and her fridge phoning Maya with the best-rated lunch program nearby.
 4. **Live from this Sprite**: which connectors are connected right now, the model running on it, and the call count.
 
@@ -76,7 +82,7 @@ When Maya picks up, the **family line** (a second voice agent) tells her what ha
 |---|---|
 | **Fly.io Sprite** | Runs everything: the server, the family page, the mid-call tools, and an open model. It sleeps until a request wakes it, and connectors keep every API key off the machine. |
 | **Fly Machine** | A 256 MB Machine that runs `curl` every 20 minutes to wake the Sprite and let it decide if a call is due (`scripts/schedule.mjs`). |
-| **Ollama** | `gemma4:e2b` runs on the Sprite and reads call transcripts, pill bottles and fridge photos, so they never leave the machine. Ollama Cloud, through the connector, is the fallback. |
+| **Ollama** | `gemma4:e2b` runs on the Sprite and reads call transcripts, pill bottles and fridge photos on the machine itself. Ollama Cloud, through the connector, is used only if the local model is down. |
 | **TypeSafe (Jev)** | Decides how loudly to tell the family, with calibrated probabilities: after each call (unwell? ate less? lonely?) and for each fridge photo. Hard rules always win over it. |
 | **ElevenLabs + Twilio** | Three voice agents: Supper Call (calls Ruth), the family line (calls Maya), and the fridge (calls Maya, in a different voice). |
 | **Pushover** | Notes on Maya's phone, with the label line and a link to the family page. |
@@ -96,11 +102,28 @@ When Maya picks up, the **family line** (a second voice agent) tells her what ha
 
 ## Privacy and security
 
-- **No API keys on the Sprite.** They are stored once as Sprites connectors (`scripts/connect.mjs`), and Fly adds them to requests at the gateway.
-- **Bottle and fridge photos never leave the Sprite**; the model there reads them, and transcripts too.
+- **No provider API keys on the Sprite.** They are stored once as Sprites connectors (`scripts/connect.mjs`), and Fly adds them to requests at the gateway. The Sprite holds only its own shared secrets (webhook, tick and family-page keys) in a git-ignored file.
+- **Bottle and fridge photos and transcripts are read by the model on the Sprite.** Ollama Cloud is used only if the local model is down.
 - **What does leave:** ElevenLabs runs the calls; the transcript goes to TypeSafe for the decision; short notes (what she ate, what she said was bothering her, how her fridge looked) go to Pinecone for memory; only her area goes to Apify.
 - **The family page needs a private key.** Mid-call tools need a shared token, `/tick` needs its own token, and post-call webhooks must carry a valid HMAC signature.
 - **Her data stays on the Sprite's disk** as JSON files, git-ignored: her profile, calls and photos.
+
+## Every claim, with its evidence
+
+Each test named here is in `test/` and runs in CI on every push.
+
+| Claim | Where in the code | Test | Seen live |
+|---|---|---|---|
+| A label warning always reaches the family, quoted word for word; the model never states a drug fact | `data/rules.json`, `src/rules.js`, `src/gate.js` | "grapefruit triggers the simvastatin label quote", "the gate: hard rules win, Jev decides the soft cases", 10 label evenings | 10 of 10 in [EVAL.md](EVAL.md); the grapefruit call on 30 Nov |
+| An ordinary day doesn't phone the family | `src/gate.js` | "an unsure call gets a quiet push, not a phone call", 12 ordinary evenings | 0 of 12 ordinary evenings phoned ([EVAL.md](EVAL.md)) |
+| A red flag means "call 911" and the family at once | `src/agent.js` (`raise_red_flag`), `src/server.js` | "a red flag mid-call pushes and phones the family at once, and only once" | 5 of 6 in [EVAL.md](EVAL.md), where a word check stands in for the voice agent |
+| No provider API key on the Sprite | `src/lib/connectors.js`, `scripts/connect.mjs` | `scripts/doctor.mjs` checks every connector from the Sprite | "Live from this Sprite" on [/demo](https://supper-call-app-b62uc.sprites.app/demo) |
+| Transcripts and photos are read on the Sprite first | `src/ollama.js` | "the model on the Sprite is used first, and nothing goes to the cloud" | the grapefruit call's record: Gemma on the Sprite, 8.4 s |
+| A new medicine is used only after the family approves it | `src/meds.js` | "a typed brand name becomes a draft, used on calls only once approved", "unapproved meds and partial words never match" | |
+| Memory holds her day, never medicine facts | `src/memory.js` | "a call becomes a few short notes about her day, never medicine facts" | the recall checks in Status |
+| The public demo can't phone anyone or show her data | `src/demo.js` | "POST /demo/check answers JSON and places no call", "GET /demo needs no key and never shows her phone numbers" | [/demo](https://supper-call-app-b62uc.sprites.app/demo) |
+| Webhooks, tools and the family page are locked | `src/server.js` | "webhook with a bad signature is rejected", "check_foods tool requires the shared token", "status page is private without the key" | |
+| The calls are real | `scripts/call.mjs`, `src/calls.js`, `src/family.js` | | three recordings on [/demo](https://supper-call-app-b62uc.sprites.app/demo); Status below |
 
 ## Set it up
 
@@ -198,6 +221,7 @@ No dependencies: plain Node 22.
 |---|---|
 | `src/server.js` | HTTP routes: mid-call tools, webhook, tick, the family page's forms and photo uploads, the public demo |
 | `src/page.js` | The family page (HTML and CSS, phone first, light and dark) |
+| `scripts/eval.mjs`, `data/eval/` | 36 scripted evenings scored through the rules, live TypeSafe and the gate; results in [EVAL.md](EVAL.md) |
 | `src/demo.js`, `demo/` | The public `/demo` page: the live label check, the real call recordings and the film. It never phones anyone |
 | `src/agent.js` | The three voice agents' prompts and config |
 | `src/rules.js`, `data/rules.json` | The FDA label rules and the food matcher |
@@ -213,7 +237,7 @@ No dependencies: plain Node 22.
 | `src/lib/connectors.js` | One way to call every API: the Sprites gateway on the Sprite, direct keys on a laptop |
 
 ```bash
-npm test     # 51 tests; every API is stubbed and .env isn't loaded, so nothing touches the network
+npm test     # 79 tests; every API is stubbed and .env isn't loaded, so nothing touches the network
 npm start    # run locally on :8080 (uses the keys in .env directly)
 ```
 
