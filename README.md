@@ -238,7 +238,7 @@ No dependencies: plain Node 22.
 | `src/lib/connectors.js` | One way to call every API: the Sprites gateway on the Sprite, direct keys on a laptop |
 
 ```bash
-npm test     # 85 tests; every API is stubbed and .env isn't loaded, so nothing touches the network
+npm test     # 86 tests; every API is stubbed and .env isn't loaded, so nothing touches the network
 npm start    # run locally on :8080 (uses the keys in .env directly)
 ```
 

@@ -36,6 +36,19 @@ export async function ollamaTarget(kind = 'text') {
   return process.env.OLLAMA_PREFER === 'cloud' ? cloud || local : local || cloud;
 }
 
+// The Ollama connector, checked live for the demo: can the Sprite reach Ollama
+// Cloud, and are the two backup models there? Listing models is free; running
+// them needs usage credits on the Ollama account. Cached for 10 minutes.
+let catalog = { at: 0, value: null };
+export async function cloudCatalog() {
+  if (catalog.value && Date.now() - catalog.at < 600_000) return catalog.value;
+  const t0 = performance.now();
+  const r = await api('ollama', '/api/tags', { timeoutMs: 5_000 });
+  const names = (r?.models || []).map((m) => m.name);
+  catalog = { at: Date.now(), value: { models: names.length, backups: [TEXT_MODEL, VISION_MODEL].filter((m) => names.includes(m)), ms: Math.round(performance.now() - t0) } };
+  return catalog.value;
+}
+
 export const describeTarget = (t) => (t.where === 'sprite' ? `${t.model} on the Sprite` : t.model);
 
 export async function chat({ kind = 'text', system, prompt, images }) {

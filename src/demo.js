@@ -201,7 +201,7 @@ const EXAMPLES = [
 
 const PROVIDER_NAMES = { elevenlabs: 'ElevenLabs', ollama: 'Ollama', typesafe: 'TypeSafe', pushover: 'Pushover', pinecone: 'Pinecone', apify: 'Apify' };
 
-export function renderDemo({ conns = {}, local = false, localModel = '', callCount = 0, checkCount = 0, ruleCount = 0, startedAt, isSprite = false }) {
+export function renderDemo({ conns = {}, local = false, localModel = '', ollamaCloud = null, callCount = 0, checkCount = 0, ruleCount = 0, startedAt, isSprite = false }) {
   const chips = DEMO_DRUGS.map((d) => `<label class="med"><input type="checkbox" name="med" value="${esc(d)}"${RUTH_MEDS.includes(d) ? ' checked' : ''}><span>${esc(d)}</span></label>`).join('');
   const examples = EXAMPLES.map(([k, v]) => `<button type="button" class="ex" data-say="${esc(v)}">${esc(k)}</button>`).join('');
   const calls = CALLS.map((c) => `
@@ -344,6 +344,9 @@ ${evalStrip()}
   <div class="card"><p class="label">This Sprite</p><ul class="facts">
     <li>Awake since <b>${esc(startedAt ? new Date(startedAt).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '?')}</b> (it sleeps between calls)</li>
     <li>Local model: <b>${esc(localModel)}</b> ${local ? 'running here' : 'asleep'}</li>
+    <li>Ollama connector: ${ollamaCloud
+      ? `<b>reaches Ollama Cloud</b>, ${ollamaCloud.models} models, in ${ollamaCloud.ms} ms (backups ${ollamaCloud.backups.length ? esc(ollamaCloud.backups.join(' and ')) : 'not listed'}). Gemma on the Sprite does the reading for free; the cloud is the fallback.`
+      : '<b>not reachable just now</b>. Gemma on the Sprite does the reading.'}</li>
     <li>Label rules: <b>${ruleCount}</b>, each a verbatim FDA quote</li>
     <li>Calls on record: <b>${callCount}</b> · fridge checks: <b>${checkCount}</b></li>
     <li>Runtime: <b>Node.js, zero npm dependencies</b>${isSprite ? ' · on a Fly Sprite' : ''}</li>

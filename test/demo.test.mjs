@@ -121,3 +121,11 @@ test('GET /demo/week reads only the made-up demo week', async () => {
   assert.equal(asked.now.toISOString(), '2026-11-30T06:00:00.000Z');
   assert.match(out.note, /Ruth's week so far/);
 });
+
+test('the demo checks the Ollama connector live: Ollama Cloud and the backup models', async () => {
+  net.on('api.sprites.dev', { error: 'not in a sprite' });
+  net.on('ollama.com/api/tags', { models: [{ name: 'gpt-oss:120b' }, { name: 'gemma4:31b' }, { name: 'glm-5.3' }] });
+  const html = await (await fetch(`${base}/demo`)).text();
+  assert.match(html, /Ollama connector: <b>reaches Ollama Cloud<\/b>, 3 models/);
+  assert.match(html, /backups gpt-oss:120b and gemma4:31b/);
+});

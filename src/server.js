@@ -9,7 +9,7 @@ import { config, IS_SPRITE } from './lib/env.js';
 import { runtime, profile, saveCall, listCalls, logEvent, readJson, writeJson } from './lib/store.js';
 import { connected, connectorStatus } from './lib/connectors.js';
 import { checkFoods, ruleCount } from './rules.js';
-import { localReady, LOCAL_MODEL } from './ollama.js';
+import { localReady, cloudCatalog, LOCAL_MODEL } from './ollama.js';
 import { processCall } from './pipeline.js';
 import { tick } from './schedule.js';
 import { callFamily, callNotes, familyMessage } from './family.js';
@@ -322,6 +322,7 @@ async function demoPage(req, res) {
     conns: await connectorStatus(PROVIDERS).catch(() => ({})),
     local: await localReady().catch(() => false),
     localModel: LOCAL_MODEL,
+    ollamaCloud: await cloudCatalog().catch(() => null),
     callCount: listCalls().length,
     checkCount: listChecks().length,
     ruleCount,
