@@ -4,6 +4,15 @@
 
 Built for Fly.io **Hacksgiving** (Nov 2026). Everything runs on one Fly.io **Sprite** that sleeps between calls, with **Sprites connectors** for ElevenLabs, Ollama, TypeSafe, Pushover, Pinecone and Apify, so no API key lives on the machine.
 
+## For judges: try it in a minute, no phone and no login
+
+**[supper-call-app-b62uc.sprites.app/demo](https://supper-call-app-b62uc.sprites.app/demo)** (if the Sprite is asleep, the first load takes about 20 seconds)
+
+1. **Watch the film** (1:47) at the top. Its call audio is real.
+2. **Be Ruth for a minute.** Type what she ate, tick her medicines, press *Check it*. The Sprite runs the same code as a real call: the FDA label rules, then **TypeSafe's Jev live**, then the decision. It shows the label word for word and exactly what Maya would get. Nothing is phoned or sent.
+3. **Hear the real calls**, placed by this Sprite on 30 Nov 2026: Ruth's evening call, the family line reading her simvastatin label to Maya, and her fridge phoning Maya with the best-rated lunch program nearby.
+4. **Live from this Sprite**: which connectors are connected right now, the model running on it, and the call count.
+
 ![The family page, with sample data](docs/family-page.jpg)
 
 ## What it does
@@ -187,8 +196,9 @@ No dependencies: plain Node 22.
 
 | File | |
 |---|---|
-| `src/server.js` | HTTP routes: mid-call tools, webhook, tick, the family page's forms and photo uploads |
+| `src/server.js` | HTTP routes: mid-call tools, webhook, tick, the family page's forms and photo uploads, the public demo |
 | `src/page.js` | The family page (HTML and CSS, phone first, light and dark) |
+| `src/demo.js`, `demo/` | The public `/demo` page: the live label check, the real call recordings and the film. It never phones anyone |
 | `src/agent.js` | The three voice agents' prompts and config |
 | `src/rules.js`, `data/rules.json` | The FDA label rules and the food matcher |
 | `src/extract.js`, `src/ollama.js` | Transcript → facts; Ollama on the Sprite first, cloud second |
@@ -203,7 +213,7 @@ No dependencies: plain Node 22.
 | `src/lib/connectors.js` | One way to call every API: the Sprites gateway on the Sprite, direct keys on a laptop |
 
 ```bash
-npm test     # 40 tests; every API is stubbed and .env isn't loaded, so nothing touches the network
+npm test     # 51 tests; every API is stubbed and .env isn't loaded, so nothing touches the network
 npm start    # run locally on :8080 (uses the keys in .env directly)
 ```
 
