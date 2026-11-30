@@ -109,7 +109,7 @@ export async function demoCheck({ text, meds }, { ip = '?', jev = askJev, metere
 // from Ruth's Thanksgiving week in their own namespace (scripts/seed-demo-memory.mjs).
 const recallBudget = { hour: 0, count: 0 };
 export async function demoRecall(topic, { now = new Date(), search = recall } = {}) {
-  const t = String(topic || '').replace(/s+/g, ' ').trim().slice(0, 120);
+  const t = String(topic || '').replace(/\s+/g, ' ').trim().slice(0, 120);
   if (!t) return { memories: [], note: 'Type something Ruth might mention.' };
   const hour = Math.floor(Date.now() / 3_600_000);
   if (hour !== recallBudget.hour) { recallBudget.hour = hour; recallBudget.count = 0; }
@@ -291,7 +291,7 @@ ${evalStrip()}
 <form class="card" id="mem">
   <p class="label">Ruth mentions…</p>
   <div class="memrow"><input id="topic" maxlength="120" value="My leg is sore" aria-label="What Ruth mentions"><button class="go" type="submit">Recall</button></div>
-  <div class="exs">${['My leg is sore', 'Joan', 'Thanksgiving dinner', 'Feeling lonely', "Her grandson's school"].map((x) => `<button type="button" class="ex mx" data-t="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+  <div class="exs">${['My leg is sore', 'Joan', 'Thanksgiving dinner', 'Feeling lonely', 'Her cat'].map((x) => `<button type="button" class="ex mx" data-t="${esc(x)}">${esc(x)}</button>`).join('')}</div>
   <div id="memout" aria-live="polite"></div>
 </form>
 
@@ -367,7 +367,7 @@ $('#try').addEventListener('submit', async (e) => {
     for (const m of j.matches) h += '<p class="label">' + esc(m.drug) + ' label · ' + esc(m.trigger) + '</p><div class="quote">“' + esc(m.quote) + '”<small>Quoted word for word from the FDA label. <a href="' + esc(m.url) + '" target="_blank" rel="noopener">Read the label</a>. For her pharmacist: ' + esc(m.question) + '</small></div>';
     if (!j.matches.length && !j.red_flag) h += '<p class="how">No warning on her labels for these foods' + (meds.length ? '' : ' (pick at least one medicine)') + '.</p>';
     if (j.jev) h += '<p class="label" style="margin-top:14px">TypeSafe Jev, live</p>' + bars(j.jev);
-    for (const n of j.not_eaten || []) h += '<p class="how">' + esc(n.trigger) + ' came up for ' + esc(n.drug) + ', but she said she didn't have it, so it doesn't count. On a real call the model passes on only foods she ate.</p>';
+    for (const n of j.not_eaten || []) h += '<p class="how">' + esc(n.trigger) + ' came up for ' + esc(n.drug) + ', but she said she didn&#39;t have it, so it doesn&#39;t count. On a real call the model passes on only foods she ate.</p>';
     if (j.jevNote) h += '<p class="how">' + esc(j.jevNote) + '</p>';
     h += '<p class="how">Ran on the Sprite: label rules in ' + j.timings.rules_ms + ' ms' + (j.timings.jev_ms != null ? ', TypeSafe (' + esc(j.model) + ') in ' + (j.timings.jev_ms / 1000).toFixed(1) + ' s' : '') + '.' + (j.red_flag ? ' On a real call the voice agent raises the red flag mid-call; here a word check stands in.' : '') + '</p>';
     $('#out').innerHTML = h;

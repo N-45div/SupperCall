@@ -104,3 +104,11 @@ test('the film supports byte ranges for phones', async () => {
   assert.equal(r.status, 206);
   assert.equal((await r.arrayBuffer()).byteLength, 100);
 });
+
+test("the demo page's own script parses (an apostrophe once broke it)", async () => {
+  net.on('api.sprites.dev', { error: 'not in a sprite' });
+  const html = await (await fetch(`${base}/demo`)).text();
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  assert.doesNotThrow(() => new Function(script)); // compiles only, never runs
+  assert.match(html, /Ask her memory/);
+});

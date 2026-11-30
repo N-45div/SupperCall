@@ -126,3 +126,10 @@ test('the public demo recalls only its own made-up notes, never hers', async () 
   const searches = net.calls.filter((c) => c.path.endsWith('/search'));
   assert.ok(searches.length && searches.every((c) => c.path.includes('/namespaces/demo-ruth/')), 'only the demo namespace');
 });
+
+test('the demo passes what was typed to the search as typed', async () => {
+  const { demoRecall } = await import('../src/demo.js');
+  let asked;
+  await demoRecall('  Her   grandson\'s school  ', { search: async (t) => { asked = t; return []; } });
+  assert.equal(asked, "Her grandson's school");
+});
