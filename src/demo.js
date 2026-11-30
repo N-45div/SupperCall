@@ -213,7 +213,7 @@ a{color:var(--terra)}
 <h1>Supper Call</h1>
 <p class="lede">Every evening it <b>phones Ruth</b>, asks what she ate and took, and checks it against <b>her own medicine labels, word for word</b>. If something matters, or her fridge is nearly empty, <b>it calls the family</b>.</p>
 <div class="film"><video controls playsinline preload="metadata" poster="/demo/poster.jpg" src="/demo/film.mp4"></video></div>
-<p class="cap">The film (1:47). Real call audio from 30 Nov 2026; Ruth is voiced by the builder. <a href="https://github.com/N-45div/SupperCall">Code on GitHub</a>.</p>
+<p class="cap">The film (1:46). Real call audio from 30 Nov 2026; Ruth is voiced by the builder. <a href="https://github.com/N-45div/SupperCall">Code on GitHub</a>.</p>
 
 <h2>Be Ruth for a minute</h2>
 <p class="intro">Type what Ruth might say on her call. This Sprite runs the same code as a real call: the label rules (plain code, no AI), then <b>TypeSafe's Jev</b> for the soft signs, then the decision. Nothing is phoned or sent.</p>

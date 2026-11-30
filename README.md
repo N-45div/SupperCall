@@ -8,7 +8,7 @@ Built for Fly.io **Hacksgiving** (Nov 2026). Everything runs on one Fly.io **Spr
 
 **[supper-call-app-b62uc.sprites.app/demo](https://supper-call-app-b62uc.sprites.app/demo)** (if the Sprite is asleep, the first load takes about 20 seconds)
 
-1. **Watch the film** (1:47) at the top. Its call audio is real.
+1. **Watch the film** (1:46) at the top. Its call audio is real.
 2. **Be Ruth for a minute.** Type what she ate, tick her medicines, press *Check it*. The Sprite runs the same code as a real call: the FDA label rules, then **TypeSafe's Jev live**, then the decision. It shows the label word for word and exactly what Maya would get. Nothing is phoned or sent.
 3. **Hear the real calls**, placed by this Sprite on 30 Nov 2026: Ruth's evening call, the family line reading her simvastatin label to Maya, and her fridge phoning Maya with the best-rated lunch program nearby.
 4. **Live from this Sprite**: which connectors are connected right now, the model running on it, and the call count.
