@@ -16,6 +16,7 @@ import { profile, runtime, logEvent } from './lib/store.js';
 export const INDEX = process.env.PINECONE_INDEX || 'supper-call-memory';
 export const MODEL = 'llama-text-embed-v2';
 const NS = process.env.PINECONE_NAMESPACE || 'elder'; // one elder per deployment
+export const DEMO_NS = 'demo-ruth'; // made-up notes for the public demo, never her real ones
 const V = { 'X-Pinecone-Api-Version': '2025-10' };
 const RECALL_MIN = 0.3; // below this a "match" is noise (measured: knee/leg 0.43, soup/leg 0.18)
 
@@ -96,7 +97,7 @@ async function dataApi(path, opts) {
 }
 
 // Save notes. Returns a step record for the call or check; never throws.
-export async function saveNotes(notes, p = profile()) {
+export async function saveNotes(notes, p = profile(), ns = NS) {
   if (!notes.length) return { by: 'none', note: 'nothing to remember' };
   if (!(await connected('pinecone'))) return { by: 'none', note: 'Pinecone not connected' };
   try {
@@ -105,7 +106,7 @@ export async function saveNotes(notes, p = profile()) {
     const body = notes.map((n) => JSON.stringify({
       _id: n.id, text: n.text, kind: n.kind, source: n.source, date: dayOf(n.at, tz), day: dayNum(dayOf(n.at, tz)),
     })).join('\n');
-    await dataApi(`/records/namespaces/${NS}/upsert`, {
+    await dataApi(`/records/namespaces/${ns}/upsert`, {
       method: 'POST', headers: { ...V, 'Content-Type': 'application/x-ndjson' }, body, timeoutMs: 15_000,
     });
     logEvent('memory.saved', { count: notes.length, kinds: notes.map((n) => n.kind) });
@@ -116,8 +117,8 @@ export async function saveNotes(notes, p = profile()) {
   }
 }
 
-async function search(text, { topK, filter }) {
-  const r = await dataApi(`/records/namespaces/${NS}/search`, {
+async function search(text, { topK, filter, ns = NS }) {
+  const r = await dataApi(`/records/namespaces/${ns}/search`, {
     method: 'POST',
     headers: V,
     body: { query: { inputs: { text }, top_k: topK, ...(filter ? { filter } : {}) }, fields: ['text', 'kind', 'date', 'source'] },
@@ -135,16 +136,16 @@ const keyWords = (s) => (String(s).toLowerCase().match(/[a-z]{3,}/g) || []).filt
 const mentions = (text, words) => words.some((w) => new RegExp(`\\b${w}`, 'i').test(text));
 
 // During a call: what did she say about this before? [{ when, said }]
-export async function recall(topic, { exclude, p = profile(), now = new Date() } = {}) {
+export async function recall(topic, { exclude, p = profile(), now = new Date(), ns = NS, scores = false } = {}) {
   if (!(await connected('pinecone'))) return [];
   const today = dayOf(now.toISOString(), p.timezone || 'UTC');
   const words = keyWords(topic);
   const seen = new Set();
-  return (await search(topic, { topK: 8 }))
+  return (await search(topic, { topK: 8, ns }))
     .filter((h) => h.source !== exclude && (h.score >= RECALL_MIN || (h.score >= 0.1 && mentions(h.text, words))))
     .filter((h) => !seen.has(h.source) && seen.add(h.source)) // one note per call
     .slice(0, 3)
-    .map((h) => ({ when: spokenDate(h.date, today), said: h.text }));
+    .map((h) => ({ when: spokenDate(h.date, today), said: h.text, ...(scores ? { score: Math.round(h.score * 100) / 100 } : {}) }));
 }
 
 // What's worth asking about again: her own worries first, then a bare fridge,

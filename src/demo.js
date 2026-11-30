@@ -11,6 +11,7 @@ import { ROOT } from './lib/env.js';
 import { checkFoods } from './rules.js';
 import { askJev, jevState, decide, JEV_MODEL } from './gate.js';
 import { esc } from './page.js';
+import { recall, DEMO_NS } from './memory.js';
 
 const { rules } = JSON.parse(readFileSync(path.join(ROOT, 'data', 'rules.json'), 'utf8'));
 // Medicines with a food warning (the intake rules need a whole call's facts, so they are left out here).
@@ -102,6 +103,22 @@ export async function demoCheck({ text, meds }, { ip = '?', jev = askJev, metere
     timings: { rules_ms: Math.round(rulesMs * 100) / 100, jev_ms: jevMs == null ? null : Math.round(jevMs) },
     model: answers ? (jevModel || JEV_MODEL) : null,
   };
+}
+
+// "Ask her memory": the same recall the agent uses mid-call, on made-up notes
+// from Ruth's Thanksgiving week in their own namespace (scripts/seed-demo-memory.mjs).
+const recallBudget = { hour: 0, count: 0 };
+export async function demoRecall(topic, { now = new Date(), search = recall } = {}) {
+  const t = String(topic || '').replace(/s+/g, ' ').trim().slice(0, 120);
+  if (!t) return { memories: [], note: 'Type something Ruth might mention.' };
+  const hour = Math.floor(Date.now() / 3_600_000);
+  if (hour !== recallBudget.hour) { recallBudget.hour = hour; recallBudget.count = 0; }
+  if (++recallBudget.count > 60) return { memories: [], note: 'The demo has used its memory budget for this hour. Try again later.' };
+  const t0 = performance.now();
+  try {
+    const memories = await search(t, { ns: DEMO_NS, scores: true, now, p: { elder_name: 'Ruth', timezone: 'America/Los_Angeles' } });
+    return { memories, ms: Math.round(performance.now() - t0), note: memories.length ? null : 'Nothing about that from earlier calls. Supper Call would say so, not guess.' };
+  } catch { return { memories: [], note: "Pinecone didn't answer just now. On a call, Supper Call carries on without memory." }; }
 }
 
 // The scored run of 36 scripted evenings (scripts/eval.mjs), shown under the demo.
@@ -226,6 +243,8 @@ textarea:focus,button:focus-visible,input:focus-visible+span{outline:3px solid v
 .track{height:10px;background:#efe8de;border-radius:6px;overflow:hidden}.track i{display:block;height:100%;background:var(--sage)}
 .bar.mid .track i{background:var(--mustard)}.bar.hi .track i{background:var(--terra)}
 .how{font-size:14px;color:var(--soft);margin:12px 0 0}
+.memrow{display:flex;gap:10px}.memrow input{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:10px;padding:10px 14px;font:inherit;background:#fff}
+.mem{border-left:4px solid var(--sage);background:#fff;padding:8px 14px;margin:8px 0;border-radius:0 8px 8px 0}.mem small{display:block;color:var(--soft);font-size:13px}
 .score{background:var(--paper);border:1.5px dashed var(--line);border-radius:12px;padding:12px 16px;font-size:15px;color:var(--soft);margin:0 0 16px}.score b{color:var(--ink)}
 .calls{display:grid;gap:16px}
 .call{background:var(--paper);border:1.5px solid var(--line);border-radius:14px;padding:18px 20px}
@@ -265,6 +284,15 @@ ${evalStrip()}
   <div class="meds">${chips}</div>
   <button class="go" type="submit">Check it</button>
   <div id="out" aria-live="polite"></div>
+</form>
+
+<h2>Ask her memory</h2>
+<p class="intro">After every call a few short notes go to <b>Pinecone</b>, and mid-call the agent searches them by meaning: "my leg is sore" finds last week's knee. These are made-up notes from Ruth's Thanksgiving week, in their own namespace; her day only, never medicine facts.</p>
+<form class="card" id="mem">
+  <p class="label">Ruth mentions…</p>
+  <div class="memrow"><input id="topic" maxlength="120" value="My leg is sore" aria-label="What Ruth mentions"><button class="go" type="submit">Recall</button></div>
+  <div class="exs">${['My leg is sore', 'Joan', 'Thanksgiving dinner', 'Feeling lonely', "Her grandson's school"].map((x) => `<button type="button" class="ex mx" data-t="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+  <div id="memout" aria-live="polite"></div>
 </form>
 
 <h2>Hear the real calls</h2>
@@ -307,7 +335,21 @@ ${evalStrip()}
 <script>
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-document.querySelectorAll('.ex').forEach((b) => b.addEventListener('click', () => { $('#said').value = b.dataset.say; $('#try').requestSubmit(); }));
+document.querySelectorAll('.ex:not(.mx)').forEach((b) => b.addEventListener('click', () => { $('#said').value = b.dataset.say; $('#try').requestSubmit(); }));
+document.querySelectorAll('.mx').forEach((b) => b.addEventListener('click', () => { $('#topic').value = b.dataset.t; $('#mem').requestSubmit(); }));
+$('#mem').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('#mem .go'); btn.disabled = true; btn.textContent = 'Searching…';
+  try {
+    const r = await fetch('/demo/recall', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: $('#topic').value }) });
+    const j = await r.json();
+    let h = (j.memories || []).map((m) => '<div class="mem">' + esc(m.said) + '<small>' + esc(m.when) + ' · match ' + Math.round(m.score * 100) + '%</small></div>').join('');
+    if (j.note) h += '<p class="how">' + esc(j.note) + '</p>';
+    if (j.ms != null) h += '<p class="how">Searched by meaning in Pinecone (llama-text-embed-v2), through the Sprites connector, in ' + j.ms + ' ms. Weak matches are dropped, so it says when it has nothing.</p>';
+    $('#memout').innerHTML = h;
+  } catch (err) { $('#memout').innerHTML = '<p class="how">Something went wrong: ' + esc(err.message) + '</p>'; }
+  btn.disabled = false; btn.textContent = 'Recall';
+});
 const bars = (a) => !a ? '' : '<div class="bars">' + Object.entries(a).map(([k, v]) => {
   const x = v.noul ?? (v.score != null ? v.score / 2 : null); if (x == null) return '';
   const p = Math.round(x * 100), tone = p >= 60 ? 'hi' : p >= 35 ? 'mid' : 'lo';

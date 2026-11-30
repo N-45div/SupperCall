@@ -112,3 +112,17 @@ test('dates are said the way a person would', () => {
   assert.equal(spokenDate('2026-11-24', '2026-11-29'), 'Tuesday, November 24 (5 days ago)');
   assert.equal(spokenDate('2026-11-28', '2026-11-29'), 'yesterday (Saturday, November 28)');
 });
+
+test('the public demo recalls only its own made-up notes, never hers', async () => {
+  net.on(`${HOST}/records/namespaces/demo-ruth/search`, { result: { hits: [
+    hit('demo-24-concern-1', 0.47, 'Ruth said: her knee hurt after kneeling in the garden all morning.', daysAgo(6), 'concern', 'demo-call-24'),
+    hit('demo-25-summary-3', 0.12, 'Ruth planted garlic for the spring.', daysAgo(5), 'summary', 'demo-call-25'),
+  ] } });
+  const r = await fetch(`${base}/demo/recall`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: 'My leg is sore' }) });
+  const out = await r.json();
+  assert.equal(r.status, 200, 'no key needed');
+  assert.deepEqual(out.memories.map((m) => m.said), ['Ruth said: her knee hurt after kneeling in the garden all morning.']);
+  assert.equal(out.memories[0].score, 0.47);
+  const searches = net.calls.filter((c) => c.path.endsWith('/search'));
+  assert.ok(searches.length && searches.every((c) => c.path.includes('/namespaces/demo-ruth/')), 'only the demo namespace');
+});

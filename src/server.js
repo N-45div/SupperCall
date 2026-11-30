@@ -20,7 +20,7 @@ import { localNow } from './schedule.js';
 import { startCheck, finishCheck, getCheck, listChecks, photoPath } from './fridge.js';
 import { recall } from './memory.js';
 import { renderPage, STAGE } from './page.js';
-import { renderDemo, demoCheck, demoFile } from './demo.js';
+import { renderDemo, demoCheck, demoRecall, demoFile } from './demo.js';
 import { readFileSync, existsSync, statSync, createReadStream } from 'node:fs';
 
 const startedAt = new Date();
@@ -339,6 +339,14 @@ async function demoCheckRoute(req, res) {
   return send(res, 200, out);
 }
 
+async function demoRecallRoute(req, res) {
+  const body = parseJson(await readBody(req, 2_000));
+  if (!body) return send(res, 400, { error: 'bad json' });
+  const out = await demoRecall(body.topic);
+  logEvent('demo.recall', { found: out.memories.length });
+  return send(res, 200, out);
+}
+
 // The film and recordings, with byte ranges so phones can play and seek.
 function demoAsset(req, res, asset) {
   const { size } = statSync(asset.file);
@@ -360,6 +368,7 @@ const routes = {
   'GET /': statusPage,
   'GET /demo': demoPage,
   'POST /demo/check': demoCheckRoute,
+  'POST /demo/recall': demoRecallRoute,
   'GET /report': reportPage,
   'POST /settings': settingsForm,
   'POST /meds': medsForm,

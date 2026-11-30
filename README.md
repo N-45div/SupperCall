@@ -17,7 +17,8 @@ One Fly.io **Sprite** that sleeps between calls, built for Fly.io **Hacksgiving*
 1. **Watch the film** (1:46) at the top. Its call audio is real.
 2. **Be Ruth for a minute.** Type what she ate, tick her medicines, press *Check it*. The Sprite runs the same label rules, **TypeSafe Jev** questions (live) and decision as a real call; only the step where the model reads the transcript is skipped. It shows the label word for word and exactly what Maya would get. Click **An ordinary day**: nothing is sent. Nothing is ever phoned from the demo.
 3. **Hear the real calls**, placed by this Sprite on 30 Nov 2026: Ruth's evening call, the family line reading her simvastatin label to Maya, and her fridge phoning Maya with the best-rated lunch program nearby.
-4. **Live from this Sprite**: which connectors are connected right now, the model running on it, and the call count.
+4. **Ask her memory**: type what Ruth mentions ("my leg is sore") and Pinecone finds last week's knee, by meaning, from made-up notes in their own namespace.
+5. **Live from this Sprite**: which connectors are connected right now, the model running on it, and the call count.
 
 ![The family page, with sample data](docs/family-page.jpg)
 
@@ -120,7 +121,7 @@ Each test named here is in `test/` and runs in CI on every push.
 | No provider API key on the Sprite | `src/lib/connectors.js`, `scripts/connect.mjs` | `scripts/doctor.mjs` checks every connector from the Sprite | "Live from this Sprite" on [/demo](https://supper-call-app-b62uc.sprites.app/demo) |
 | Transcripts and photos are read on the Sprite first | `src/ollama.js` | "the model on the Sprite is used first, and nothing goes to the cloud" | the grapefruit call's record: Gemma on the Sprite, 8.4 s |
 | A new medicine is used only after the family approves it | `src/meds.js` | "a typed brand name becomes a draft, used on calls only once approved", "unapproved meds and partial words never match" | |
-| Memory holds her day, never medicine facts | `src/memory.js` | "a call becomes a few short notes about her day, never medicine facts" | the recall checks in Status |
+| Memory holds her day, never medicine facts | `src/memory.js` | "a call becomes a few short notes about her day, never medicine facts", "the public demo recalls only its own made-up notes, never hers" | *Ask her memory* on [/demo](https://supper-call-app-b62uc.sprites.app/demo), on made-up notes |
 | The public demo can't phone anyone or show her data | `src/demo.js` | "POST /demo/check answers JSON and places no call", "GET /demo needs no key and never shows her phone numbers" | [/demo](https://supper-call-app-b62uc.sprites.app/demo) |
 | Webhooks, tools and the family page are locked | `src/server.js` | "webhook with a bad signature is rejected", "check_foods tool requires the shared token", "status page is private without the key" | |
 | The calls are real | `scripts/call.mjs`, `src/calls.js`, `src/family.js` | | three recordings on [/demo](https://supper-call-app-b62uc.sprites.app/demo); Status below |
@@ -237,7 +238,7 @@ No dependencies: plain Node 22.
 | `src/lib/connectors.js` | One way to call every API: the Sprites gateway on the Sprite, direct keys on a laptop |
 
 ```bash
-npm test     # 79 tests; every API is stubbed and .env isn't loaded, so nothing touches the network
+npm test     # 80 tests; every API is stubbed and .env isn't loaded, so nothing touches the network
 npm start    # run locally on :8080 (uses the keys in .env directly)
 ```
 
