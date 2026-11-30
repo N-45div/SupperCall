@@ -255,6 +255,7 @@ npm start    # run locally on :8080 (uses the keys in .env directly)
   - a Pushover note received on a phone;
   - bottle photo → RxNorm on the local model (~11 s);
   - transcript extraction on the local model (~8 s once loaded);
+  - **the Ollama connector stepping in on a cold start** (30 Nov): with Gemma unloaded, Ollama Cloud (`gpt-oss:120b`) joined at 12 s and answered in 14.7 s, against 43 s for a cold Sprite alone; with Gemma warm, the Sprite answered alone in 6–7 s and nothing went to the cloud. Both read the same meals;
   - a real fridge photo end to end (read → TypeSafe 89% → Apify → Pushover);
   - Pinecone memory through the connector: notes saved in about 1 s; "her leg is sore" recalls the knee note, "Joan" recalls Joan, and "her grandson" (never mentioned) recalls nothing.
 - **Limits:**
