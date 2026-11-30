@@ -20,7 +20,7 @@ import { localNow } from './schedule.js';
 import { startCheck, finishCheck, getCheck, listChecks, photoPath } from './fridge.js';
 import { recall } from './memory.js';
 import { renderPage, STAGE } from './page.js';
-import { renderDemo, demoCheck, demoRecall, demoFile } from './demo.js';
+import { renderDemo, demoCheck, demoRecall, demoWeek, demoFile } from './demo.js';
 import { readFileSync, existsSync, statSync, createReadStream } from 'node:fs';
 
 const startedAt = new Date();
@@ -369,6 +369,7 @@ const routes = {
   'GET /demo': demoPage,
   'POST /demo/check': demoCheckRoute,
   'POST /demo/recall': demoRecallRoute,
+  'GET /demo/week': async (req, res) => send(res, 200, await demoWeek()),
   'GET /report': reportPage,
   'POST /settings': settingsForm,
   'POST /meds': medsForm,

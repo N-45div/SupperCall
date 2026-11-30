@@ -11,7 +11,7 @@ import { ROOT } from './lib/env.js';
 import { checkFoods } from './rules.js';
 import { askJev, jevState, decide, JEV_MODEL } from './gate.js';
 import { esc } from './page.js';
-import { recall, DEMO_NS } from './memory.js';
+import { recall, dietWeek, weekNote, DEMO_NS } from './memory.js';
 
 const { rules } = JSON.parse(readFileSync(path.join(ROOT, 'data', 'rules.json'), 'utf8'));
 // Medicines with a food warning (the intake rules need a whole call's facts, so they are left out here).
@@ -119,6 +119,21 @@ export async function demoRecall(topic, { now = new Date(), search = recall } = 
     const memories = await search(t, { ns: DEMO_NS, scores: true, now, p: { elder_name: 'Ruth', timezone: 'America/Los_Angeles' } });
     return { memories, ms: Math.round(performance.now() - t0), note: memories.length ? null : 'Nothing about that from earlier calls. Supper Call would say so, not guess.' };
   } catch { return { memories: [], note: "Pinecone didn't answer just now. On a call, Supper Call carries on without memory." }; }
+}
+
+// "Her week, from memory": the diet checkpoints of Ruth's made-up Thanksgiving week,
+// read back from Pinecone the same way the pipeline does after every call.
+export const DEMO_NOW = new Date('2026-11-30T06:00:00Z'); // Sunday evening in Oakland
+const DEMO_P = { elder_name: 'Ruth', timezone: 'America/Los_Angeles' };
+export async function demoWeek({ week = dietWeek } = {}) {
+  const hour = Math.floor(Date.now() / 3_600_000);
+  if (hour !== recallBudget.hour) { recallBudget.hour = hour; recallBudget.count = 0; }
+  if (++recallBudget.count > 60) return { days: [], note: null, error: 'The demo has used its memory budget for this hour.' };
+  const t0 = performance.now();
+  try {
+    const days = await week({ ns: DEMO_NS, now: DEMO_NOW, p: DEMO_P });
+    return { days, note: weekNote(days, DEMO_P)?.text || null, ms: Math.round(performance.now() - t0) };
+  } catch { return { days: [], note: null, error: "Pinecone didn't answer just now." }; }
 }
 
 // The scored run of 36 scripted evenings (scripts/eval.mjs), shown under the demo.
@@ -243,6 +258,10 @@ textarea:focus,button:focus-visible,input:focus-visible+span{outline:3px solid v
 .track{height:10px;background:#efe8de;border-radius:6px;overflow:hidden}.track i{display:block;height:100%;background:var(--sage)}
 .bar.mid .track i{background:var(--mustard)}.bar.hi .track i{background:var(--terra)}
 .how{font-size:14px;color:var(--soft);margin:12px 0 0}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin:4px 0 14px}
+.dy{text-align:center;font-size:13px;color:var(--soft)}.dy b{display:block;font-size:18px;color:var(--ink);margin:4px 0 0}
+.col{height:84px;background:#efe8de;border-radius:8px;display:flex;align-items:flex-end;overflow:hidden}.col i{display:block;width:100%;background:var(--sage);border-radius:8px 8px 0 0}
+.dy.low .col i{background:var(--terra)}.dy.none .col{background:repeating-linear-gradient(45deg,#f3ede4,#f3ede4 6px,#ebe3d8 6px,#ebe3d8 12px)}
 .memrow{display:flex;gap:10px}.memrow input{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:10px;padding:10px 14px;font:inherit;background:#fff}
 .mem{border-left:4px solid var(--sage);background:#fff;padding:8px 14px;margin:8px 0;border-radius:0 8px 8px 0}.mem small{display:block;color:var(--soft);font-size:13px}
 .score{background:var(--paper);border:1.5px dashed var(--line);border-radius:12px;padding:12px 16px;font-size:15px;color:var(--soft);margin:0 0 16px}.score b{color:var(--ink)}
@@ -291,9 +310,13 @@ ${evalStrip()}
 <form class="card" id="mem">
   <p class="label">Ruth mentions…</p>
   <div class="memrow"><input id="topic" maxlength="120" value="My leg is sore" aria-label="What Ruth mentions"><button class="go" type="submit">Recall</button></div>
-  <div class="exs">${['My leg is sore', 'Joan', 'Thanksgiving dinner', 'Feeling lonely', 'Her cat'].map((x) => `<button type="button" class="ex mx" data-t="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+  <div class="exs">${['My leg is sore', 'How has she been eating?', 'Joan', 'Thanksgiving dinner', 'Feeling lonely', 'Her cat'].map((x) => `<button type="button" class="ex mx" data-t="${esc(x)}">${esc(x)}</button>`).join('')}</div>
   <div id="memout" aria-live="polite"></div>
 </form>
+
+<h2>Her week, from memory</h2>
+<p class="intro">Every evening's call leaves a <b>diet checkpoint</b> in Pinecone. After each call, code (not the model) reads the week back and rewrites one "week so far" note under the same id, so the memory sharpens as the week fills. The agent finds that note by meaning mid-call, and it leads the next call's follow-ups when she is eating less. Ruth's made-up Thanksgiving week, read live:</p>
+<div class="card" id="week"><p class="how">Reading her week from Pinecone…</p></div>
 
 <h2>Hear the real calls</h2>
 <p class="intro">Placed by this Sprite through ElevenLabs and Twilio to a real phone on 30 Nov 2026. Ruth is voiced by the builder, and the phone that rang for Maya was the builder's.</p>
@@ -337,6 +360,20 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 document.querySelectorAll('.ex:not(.mx)').forEach((b) => b.addEventListener('click', () => { $('#said').value = b.dataset.say; $('#try').requestSubmit(); }));
 document.querySelectorAll('.mx').forEach((b) => b.addEventListener('click', () => { $('#topic').value = b.dataset.t; $('#mem').requestSubmit(); }));
+(async () => {
+  try {
+    const j = await (await fetch('/demo/week')).json();
+    if (!j.days || !j.days.length) { $('#week').innerHTML = '<p class="how">' + esc(j.error || 'No checkpoints yet.') + '</p>'; return; }
+    let h = '<div class="wk">' + j.days.map((d) => {
+      const m = d.meals, cls = m == null ? 'none' : (m <= 1 || d.appetite === 'poor') ? 'low' : '';
+      return '<div class="dy ' + cls + '" title="' + esc(d.said || 'no call recorded') + '"><div class="col"><i style="height:' + (m == null ? 0 : Math.max(8, Math.min(100, m / 3 * 100))) + '%"></i></div><b>' + (m == null ? '–' : m) + '</b>' + esc(d.weekday) + (d.appetite ? '<br>' + esc(d.appetite) : '') + '</div>';
+    }).join('') + '</div>';
+    h += '<p class="label">Meals a day, one checkpoint per evening call</p>';
+    if (j.note) h += '<div class="quote">' + esc(j.note) + '<small>The "week so far" checkpoint, written by code from the days above and saved back to memory.</small></div>';
+    h += '<p class="how">Read from Pinecone through the Sprites connector in ' + j.ms + ' ms (filtered to her day notes, Monday to today).</p>';
+    $('#week').innerHTML = h;
+  } catch (err) { $('#week').innerHTML = '<p class="how">Could not read her week just now.</p>'; }
+})();
 $('#mem').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = $('#mem .go'); btn.disabled = true; btn.textContent = 'Searching…';

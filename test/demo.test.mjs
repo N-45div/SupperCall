@@ -112,3 +112,12 @@ test("the demo page's own script parses (an apostrophe once broke it)", async ()
   assert.doesNotThrow(() => new Function(script)); // compiles only, never runs
   assert.match(html, /Ask her memory/);
 });
+
+test('GET /demo/week reads only the made-up demo week', async () => {
+  const { demoWeek } = await import('../src/demo.js');
+  let asked;
+  const out = await demoWeek({ week: async (o) => { asked = o; return [{ date: '2026-11-29', weekday: 'Sun', meals: 1, appetite: 'poor' }]; } });
+  assert.equal(asked.ns, 'demo-ruth');
+  assert.equal(asked.now.toISOString(), '2026-11-30T06:00:00.000Z');
+  assert.match(out.note, /Ruth's week so far/);
+});

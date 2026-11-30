@@ -17,7 +17,7 @@ One Fly.io **Sprite** that sleeps between calls, built for Fly.io **Hacksgiving*
 1. **Watch the film** (1:46) at the top. Its call audio is real.
 2. **Be Ruth for a minute.** Type what she ate, tick her medicines, press *Check it*. The Sprite runs the same label rules, **TypeSafe Jev** questions (live) and decision as a real call; only the step where the model reads the transcript is skipped. It shows the label word for word and exactly what Maya would get. Click **An ordinary day**: nothing is sent. Nothing is ever phoned from the demo.
 3. **Hear the real calls**, placed by this Sprite on 30 Nov 2026: Ruth's evening call, the family line reading her simvastatin label to Maya, and her fridge phoning Maya with the best-rated lunch program nearby.
-4. **Ask her memory**: type what Ruth mentions ("my leg is sore") and Pinecone finds last week's knee, by meaning, from made-up notes in their own namespace.
+4. **Ask her memory**: type what Ruth mentions ("my leg is sore") and Pinecone finds last week's knee, by meaning, from made-up notes in their own namespace. Below it, **Her week, from memory** reads one diet checkpoint per evening back from Pinecone (Mon 3 meals … Sun 1) with the "week so far" note the Sprite rewrites after every call.
 5. **Live from this Sprite**: which connectors are connected right now, the model running on it, and the call count.
 
 ![The family page, with sample data](docs/family-page.jpg)
@@ -88,7 +88,7 @@ When Maya picks up, the **family line** (a second voice agent) tells her what ha
 | **ElevenLabs + Twilio** | Three voice agents: Supper Call (calls Ruth), the family line (calls Maya), and the fridge (calls Maya, in a different voice). |
 | **Pushover** | Notes on Maya's phone, with the label line and a link to the family page. |
 | **Apify** | A saved Google Maps search task: senior lunch programs and food banks near her. |
-| **Pinecone** | Memory across calls. Short notes from each call and fridge check go to an index that embeds the text itself (llama-text-embed-v2). Before a call, her recent worries become follow-ups; during a call, the recall tool searches by meaning. The index is created through the connector on first use. |
+| **Pinecone** | Memory across calls. Short notes from each call and fridge check go to an index that embeds the text itself (llama-text-embed-v2). Before a call, her recent worries become follow-ups; during a call, the recall tool searches by meaning. **Diet checkpoints:** each evening's "day" note carries her meals, appetite and drinks, and after every call code reads the week back (a metadata filter: day notes, Monday to today) and rewrites one "week so far" note under the same id, such as "meals a day Mon 3 … Sun 1; eating less over the last three days". So the memory improves as the week fills, and when she is eating less it leads the next call's follow-ups. The index is created through the connector on first use. |
 | **NLM RxNorm, openFDA / DailyMed** | Brand and misspelled names → generic ingredient; the label text the rules quote. |
 
 ## Safety rules
@@ -238,7 +238,7 @@ No dependencies: plain Node 22.
 | `src/lib/connectors.js` | One way to call every API: the Sprites gateway on the Sprite, direct keys on a laptop |
 
 ```bash
-npm test     # 82 tests; every API is stubbed and .env isn't loaded, so nothing touches the network
+npm test     # 85 tests; every API is stubbed and .env isn't loaded, so nothing touches the network
 npm start    # run locally on :8080 (uses the keys in .env directly)
 ```
 
