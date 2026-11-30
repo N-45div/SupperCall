@@ -345,7 +345,7 @@ ${evalStrip()}
     <li>Awake since <b>${esc(startedAt ? new Date(startedAt).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '?')}</b> (it sleeps between calls)</li>
     <li>Local model: <b>${esc(localModel)}</b> ${local ? 'running here' : 'asleep'}</li>
     <li>Ollama connector: ${ollamaCloud
-      ? `<b>reaches Ollama Cloud</b>, ${ollamaCloud.models} models, in ${ollamaCloud.ms} ms (backups ${ollamaCloud.backups.length ? esc(ollamaCloud.backups.join(' and ')) : 'not listed'}). Gemma on the Sprite does the reading for free; the cloud is the fallback.`
+      ? `<b>reaches Ollama Cloud</b>, ${ollamaCloud.models} models, in ${ollamaCloud.ms} ms (backups ${ollamaCloud.backups.length ? esc(ollamaCloud.backups.join(' and ')) : 'not listed'}). Gemma on the Sprite always reads first; if it takes over 12 s (a cold start), Ollama Cloud joins through this connector and the first answer wins.`
       : '<b>not reachable just now</b>. Gemma on the Sprite does the reading.'}</li>
     <li>Label rules: <b>${ruleCount}</b>, each a verbatim FDA quote</li>
     <li>Calls on record: <b>${callCount}</b> · fridge checks: <b>${checkCount}</b></li>

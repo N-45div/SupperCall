@@ -83,7 +83,7 @@ When Maya picks up, the **family line** (a second voice agent) tells her what ha
 |---|---|
 | **Fly.io Sprite** | Runs everything: the server, the family page, the mid-call tools, and an open model. It sleeps until a request wakes it, and connectors keep every API key off the machine. |
 | **Fly Machine** | A 256 MB Machine that runs `curl` every 20 minutes to wake the Sprite and let it decide if a call is due (`scripts/schedule.mjs`). |
-| **Ollama** | `gemma4:e2b` runs on the Sprite and reads call transcripts, pill bottles and fridge photos on the machine itself. Ollama Cloud, through the connector, is used only if the local model is down. |
+| **Ollama** | `gemma4:e2b` runs on the Sprite and reads call transcripts, pill bottles and fridge photos on the machine itself, and it always starts first. If it hasn't answered in 12 s (18 s for a photo), as on a cold start, **Ollama Cloud joins through the Ollama connector** (`gpt-oss:120b`, or `gemma4:31b` for photos) and the first answer wins; it is asked at once if the Sprite's model fails. Each call record says which one did the reading. |
 | **TypeSafe (Jev)** | Decides how loudly to tell the family, with calibrated probabilities: after each call (unwell? ate less? lonely?) and for each fridge photo. Hard rules always win over it. |
 | **ElevenLabs + Twilio** | Three voice agents: Supper Call (calls Ruth), the family line (calls Maya), and the fridge (calls Maya, in a different voice). |
 | **Pushover** | Notes on Maya's phone, with the label line and a link to the family page. |
@@ -104,7 +104,7 @@ When Maya picks up, the **family line** (a second voice agent) tells her what ha
 ## Privacy and security
 
 - **No provider API keys on the Sprite.** They are stored once as Sprites connectors (`scripts/connect.mjs`), and Fly adds them to requests at the gateway. The Sprite holds only its own shared secrets (webhook, tick and family-page keys) in a git-ignored file.
-- **Bottle and fridge photos and transcripts are read by the model on the Sprite.** Ollama Cloud is used only if the local model is down.
+- **Bottle and fridge photos and transcripts are read by the model on the Sprite first.** Ollama Cloud, through the connector, sees one only when the Sprite's model is slow (over 12 s, such as a cold start) or down.
 - **What does leave:** ElevenLabs runs the calls; the transcript goes to TypeSafe for the decision; short notes (what she ate, what she said was bothering her, how her fridge looked) go to Pinecone for memory; only her area goes to Apify.
 - **The family page needs a private key.** Mid-call tools need a shared token, `/tick` needs its own token, and post-call webhooks must carry a valid HMAC signature.
 - **Her data stays on the Sprite's disk** as JSON files, git-ignored: her profile, calls and photos.
@@ -119,7 +119,7 @@ Each test named here is in `test/` and runs in CI on every push.
 | An ordinary day doesn't phone the family | `src/gate.js` | "an unsure call gets a quiet push, not a phone call", 12 ordinary evenings | 0 of 12 ordinary evenings phoned ([EVAL.md](EVAL.md)) |
 | A red flag means "call 911" and the family at once | `src/agent.js` (`raise_red_flag`), `src/server.js` | "a red flag mid-call pushes and phones the family at once, and only once" | 5 of 6 in [EVAL.md](EVAL.md), where a word check stands in for the voice agent |
 | No provider API key on the Sprite | `src/lib/connectors.js`, `scripts/connect.mjs` | `scripts/doctor.mjs` checks every connector from the Sprite | "Live from this Sprite" on [/demo](https://supper-call-app-b62uc.sprites.app/demo) |
-| Transcripts and photos are read on the Sprite first | `src/ollama.js` | "the model on the Sprite is used first, and nothing goes to the cloud" | the grapefruit call's record: Gemma on the Sprite, 8.4 s |
+| Transcripts and photos are read on the Sprite first; Ollama Cloud joins only when it is slow | `src/ollama.js` | "the model on the Sprite is used first, and nothing goes to the cloud", "a cold Sprite: the cloud joins after the wait and the first answer wins" | the grapefruit call's record: Gemma on the Sprite, 8.4 s |
 | A new medicine is used only after the family approves it | `src/meds.js` | "a typed brand name becomes a draft, used on calls only once approved", "unapproved meds and partial words never match" | |
 | Memory holds her day, never medicine facts | `src/memory.js` | "a call becomes a few short notes about her day, never medicine facts", "the public demo recalls only its own made-up notes, never hers" | *Ask her memory* on [/demo](https://supper-call-app-b62uc.sprites.app/demo), on made-up notes |
 | The public demo can't phone anyone or show her data | `src/demo.js` | "POST /demo/check answers JSON and places no call", "GET /demo needs no key and never shows her phone numbers" | [/demo](https://supper-call-app-b62uc.sprites.app/demo) |
@@ -238,7 +238,7 @@ No dependencies: plain Node 22.
 | `src/lib/connectors.js` | One way to call every API: the Sprites gateway on the Sprite, direct keys on a laptop |
 
 ```bash
-npm test     # 86 tests; every API is stubbed and .env isn't loaded, so nothing touches the network
+npm test     # 90 tests; every API is stubbed and .env isn't loaded, so nothing touches the network
 npm start    # run locally on :8080 (uses the keys in .env directly)
 ```
 
