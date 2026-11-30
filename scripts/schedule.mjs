@@ -74,4 +74,9 @@ const machine = existing
   ? await fly('POST', `/apps/${appName}/machines/${existing.id}`, { config })
   : await fly('POST', `/apps/${appName}/machines`, { name: 'tick', region: args.region || 'iad', config });
 console.log(`• ${existing ? 'updated' : 'created'} tick Machine ${machine.id} (${machine.state}) in ${machine.region}`);
+// An update leaves a stopped Machine stopped, and then nothing wakes the Sprite.
+if (['stopped', 'created'].includes(machine.state)) {
+  await fly('POST', `/apps/${appName}/machines/${machine.id}/start`);
+  console.log('• started it');
+}
 console.log(`✓ The Sprite will be woken every 20 minutes at ${new URL(tick.url).host}/tick`);
