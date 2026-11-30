@@ -133,3 +133,33 @@ test('the demo passes what was typed to the search as typed', async () => {
   await demoRecall('  Her   grandson\'s school  ', { search: async (t) => { asked = t; return []; } });
   assert.equal(asked, "Her grandson's school");
 });
+
+test('a day becomes a diet checkpoint, and the week is rolled up by code', async () => {
+  const { dayCheckpoint, weekNote, dietFields } = await import('../src/memory.js');
+  assert.deepEqual(dietFields({ meals_eaten: 2, fluids_cups: null, appetite: 'unknown' }), { meals: 2 }, 'no nulls for Pinecone');
+  const old = dayCheckpoint({ date: '2026-11-29', text: 'Ruth ate 1 meal (toast). Appetite poor. Mood low.' });
+  assert.equal(old.meals, 1, 'older notes are read from their words');
+  assert.equal(old.appetite, 'poor');
+  const days = [[23, 3], [24, 3], [25, 3], [26, 2], [27, 3], [28, 2], [29, 1]].map(([d, m]) => ({ date: `2026-11-${d}`, weekday: '', meals: m, appetite: m <= 1 ? 'poor' : 'good' }));
+  days.forEach((d) => { d.weekday = new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }); });
+  const n = weekNote(days, { elder_name: 'Ruth' });
+  assert.equal(n.id, 'week-2026-11-23', 'one note per week, rewritten each evening');
+  assert.match(n.text, /meals a day Mon 3, Tue 3, Wed 3, Thu 2, Fri 3, Sat 2, Sun 1; 2\.4 on average\./);
+  assert.match(n.text, /Appetite poor on Sun\./);
+  assert.match(n.text, /Eating less over the last three days/);
+  assert.equal(weekNote(days.map((d) => ({ ...d, meals: null }))), null, 'nothing to roll up');
+});
+
+test('the week is read back from Pinecone, day notes only, Monday to today', async () => {
+  const { dietWeek } = await import('../src/memory.js');
+  const today = daysAgo(0);
+  net.on(`${HOST}/records/namespaces/elder/search`, { result: { hits: [
+    hit('c1-day', 0.3, 'Ruth ate 2 meals (soup, toast). Appetite fair. Mood okay.', today, 'day', 'c1'),
+  ] } });
+  const week = await dietWeek({ p: { elder_name: 'Ruth', timezone: tz }, include: { kind: 'day', text: 'Ruth ate 0 meals. Appetite poor.', fields: { meals: 0, appetite: 'poor' }, at: new Date().toISOString() } });
+  const search = net.calls.filter((c) => c.path.endsWith('/search')).at(-1);
+  assert.deepEqual(search.body.query.filter.kind, { $eq: 'day' });
+  assert.equal(week.at(-1).date, today);
+  assert.equal(week.at(-1).meals, 0, "tonight's call wins over an earlier one the same day");
+  assert.ok(week.length >= 1 && week.length <= 7);
+});

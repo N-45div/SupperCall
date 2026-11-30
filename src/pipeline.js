@@ -11,7 +11,7 @@ import { askJev, decide, jevState } from './gate.js';
 import { callFamily, callNotes, familyMessage, CALL_FOR } from './family.js';
 import { push as sendPush, alertFor } from './notify.js';
 import { ollamaTarget, describeTarget } from './ollama.js';
-import { saveNotes, notesFromCall } from './memory.js';
+import { saveNotes, notesFromCall, updateWeek } from './memory.js';
 
 const timed = async (fn) => { const t = Date.now(); const value = await fn(); return [value, Date.now() - t]; };
 const dedupe = (list) => [...new Map(list.map((f) => [f.rule_id, f])).values()];
@@ -97,7 +97,11 @@ async function run(d, extra) {
 
   // 5. Remember her day for the next calls (Pinecone). After the family is told,
   //    so memory never delays an alert.
-  steps.memory = await saveNotes(notesFromCall({ ...call, facts }, p), p);
+  const notes = notesFromCall({ ...call, facts }, p);
+  steps.memory = await saveNotes(notes, p);
+  //    Then tonight's diet checkpoint joins the week's, and the week note is rewritten.
+  const week = await updateWeek({ p, include: notes.find((n) => n.kind === 'day') });
+  if (week.by === 'pinecone') steps.memory = { ...steps.memory, week: week.note };
 
   call = saveCall(id, { outcome: 'completed', facts, findings, jev, decision, push, alert, steps, processed_at: new Date().toISOString() });
   logEvent('call.processed', { conversation_id: id, level: decision.level, by: decision.by, alerted: Boolean(alert?.sent || push?.sent), findings: findings.map((f) => f.rule_id) });
