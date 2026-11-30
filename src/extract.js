@@ -44,10 +44,11 @@ export function validateIntake(x) {
 export const transcriptText = (turns, elderName = 'Her') =>
   (turns || []).filter((t) => t.message).map((t) => `${t.role === 'agent' ? 'Helper' : elderName}: ${t.message}`).join('\n');
 
-export async function extractIntake(transcript, { elderName, meds = [] } = {}) {
+export async function extractIntake(transcript, { elderName, meds = [], onAnswer } = {}) {
   const text = transcriptText(transcript, elderName);
   const intake = await chatJson({
     kind: 'text',
+    onAnswer,
     system: SYSTEM,
     prompt: `Her medicines: ${meds.map((m) => m.name).join(', ') || 'unknown'}.\n\nTranscript:\n${text}\n\nReturn JSON in exactly this shape:\n${SHAPE}\n\n${RULES}`,
     validate: validateIntake,

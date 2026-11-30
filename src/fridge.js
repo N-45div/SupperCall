@@ -191,7 +191,11 @@ export function fridgeAlert(check, p = profile()) {
 export async function startCheck(image) {
   const target = await ollamaTarget('vision');
   if (!target) throw new Error('No Ollama model is available to read the photo.');
-  const read = await chatJson({ kind: 'vision', prompt: FRIDGE_PROMPT, images: [image.toString('base64')], validate: validateFridge });
+  let used = target; let hedged = false;
+  const read = await chatJson({
+    kind: 'vision', prompt: FRIDGE_PROMPT, images: [image.toString('base64')], validate: validateFridge,
+    onAnswer: (t, info) => { used = t; hedged = info.hedged; },
+  });
   if (!read.is_fridge) throw Object.assign(new Error("That doesn't look like the inside of a fridge. Open the door wide and try again."), { status: 422 });
   const id = `fridge-${Date.now()}`;
   mkdirSync(dir(), { recursive: true });
@@ -206,9 +210,9 @@ export async function startCheck(image) {
     stage: 'read',
     done: false,
     read: { items, fresh_food: read.fresh_food, fullness },
-    steps: { read: { by: 'ollama', model: describeTarget(target) } },
+    steps: { read: { by: 'ollama', model: describeTarget(used), ...(hedged ? { note: 'the Sprite\'s model was slow, so Ollama Cloud joined through the connector' } : {}) } },
   });
-  logEvent('fridge.read', { id, fullness, said: read.fullness, items: items.length, where: target.where });
+  logEvent('fridge.read', { id, fullness, said: read.fullness, items: items.length, where: used.where, hedged });
   return check;
 }
 

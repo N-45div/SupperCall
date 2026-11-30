@@ -51,13 +51,8 @@ export async function cloudCatalog() {
 
 export const describeTarget = (t) => (t.where === 'sprite' ? `${t.model} on the Sprite` : t.model);
 
-export async function chat({ kind = 'text', system, prompt, images }) {
-  const target = await ollamaTarget(kind);
-  if (!target) throw new Error('Ollama is not available: no local model on the Sprite and no Ollama connector.');
-  const messages = [
-    ...(system ? [{ role: 'system', content: system }] : []),
-    { role: 'user', content: prompt, ...(images?.length ? { images } : {}) },
-  ];
+// One request to one place.
+async function ask(target, messages) {
   if (target.where === 'cloud') {
     const r = await api('ollama', '/api/chat', {
       method: 'POST',
@@ -76,6 +71,50 @@ export async function chat({ kind = 'text', system, prompt, images }) {
   const text = await res.text();
   if (!res.ok) throw Object.assign(new Error(`local ollama → HTTP ${res.status}: ${text.slice(0, 300)}`), { status: res.status });
   return JSON.parse(text)?.message?.content ?? '';
+}
+
+// The model on the Sprite answers a transcript in ~8 s and a photo in ~11 s once
+// loaded, but a cold start took 43 s. So it always starts first, and only if it
+// hasn't answered by then does Ollama Cloud join, through the connector; the
+// first answer wins. The Sprite's request keeps running, so its model is warm
+// for the next call. If the first one fails, the other is asked at once.
+export const HEDGE_MS = {
+  text: Number(process.env.OLLAMA_HEDGE_MS) || 12_000,
+  vision: Number(process.env.OLLAMA_HEDGE_VISION_MS) || 18_000,
+};
+export function hedge(first, second, call, delay, onAnswer) {
+  return new Promise((resolve, reject) => {
+    let settled = false; let running = 0; let joined = false; let timer = null;
+    const start = (t) => {
+      running++;
+      call(t).then((text) => {
+        if (settled) return;
+        settled = true; clearTimeout(timer);
+        onAnswer?.(t, { hedged: joined });
+        resolve(text);
+      }, (err) => {
+        running--;
+        if (settled) return;
+        if (!joined && second) { clearTimeout(timer); joined = true; start(second); return; }
+        if (running === 0) { settled = true; reject(err); }
+      });
+    };
+    if (second) timer = setTimeout(() => { if (!settled && !joined) { joined = true; start(second); } }, delay);
+    start(first);
+  });
+}
+
+export async function chat({ kind = 'text', system, prompt, images, onAnswer }) {
+  const local = (await localReady()) ? { where: 'sprite', model: LOCAL_MODEL } : null;
+  const cloud = (await connected('ollama')) ? { where: 'cloud', model: kind === 'vision' ? VISION_MODEL : TEXT_MODEL } : null;
+  const [first, second] = process.env.OLLAMA_PREFER === 'cloud' ? [cloud || local, cloud && local] : [local || cloud, local && cloud];
+  if (!first) throw new Error('Ollama is not available: no local model on the Sprite and no Ollama connector.');
+  const messages = [
+    ...(system ? [{ role: 'system', content: system }] : []),
+    { role: 'user', content: prompt, ...(images?.length ? { images } : {}) },
+  ];
+  const backup = process.env.OLLAMA_HEDGE === 'off' ? null : second;
+  return hedge(first, backup, (t) => ask(t, messages), HEDGE_MS[kind] ?? HEDGE_MS.text, onAnswer);
 }
 
 // The first {...} object in a reply, tolerating ```json fences and chatter.

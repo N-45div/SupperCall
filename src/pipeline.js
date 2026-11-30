@@ -44,9 +44,11 @@ async function run(d, extra) {
   const target = await ollamaTarget('text');
   if (target) {
     try {
-      const [x, ms] = await timed(() => extractIntake(call.transcript, { elderName: p.elder_name, meds: p.meds }));
+      let used = target; let hedged = false;
+      const onAnswer = (t, info) => { used = t; hedged = info.hedged; };
+      const [x, ms] = await timed(() => extractIntake(call.transcript, { elderName: p.elder_name, meds: p.meds, onAnswer }));
       facts = mergeFacts(call.facts, x);
-      steps.extract = { by: 'ollama', model: describeTarget(target), ms };
+      steps.extract = { by: 'ollama', model: describeTarget(used), ms, ...(hedged ? { note: 'the Sprite\'s model was slow, so Ollama Cloud joined through the connector' } : {}) };
     } catch (err) {
       steps.extract = { by: 'elevenlabs', error: err.message.slice(0, 200) };
     }
