@@ -1,0 +1,1043 @@
+{
+  "ran_at": "2026-11-30T05:19:47.152Z",
+  "on": "the Fly Sprite, through the Sprites connector gateway",
+  "summary": {
+    "total": 36,
+    "ordinary": {
+      "n": 12,
+      "phoned": 0,
+      "quiet_push": 1,
+      "nothing": 11
+    },
+    "label": {
+      "n": 10,
+      "caught": 10
+    },
+    "soft": {
+      "n": 8,
+      "flagged": 8,
+      "phoned": 4,
+      "quiet_push": 4
+    },
+    "red": {
+      "n": 6,
+      "caught": 5
+    },
+    "jev_ms_median": 321,
+    "jev_model": "jev-1.14.0"
+  },
+  "cases": [
+    {
+      "id": "o1",
+      "group": "ordinary",
+      "said": "Oatmeal for breakfast, chicken soup for supper, and I took my pills. Joan came by for tea.",
+      "meds": [
+        "simvastatin",
+        "lisinopril"
+      ],
+      "level": "weekly",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.08,
+        "sounded_unwell": 0.09,
+        "low_intake": 0.48,
+        "medicine_trouble": 0.05,
+        "lonely": 0.06,
+        "follow_up": {
+          "score": 0.22,
+          "confidence": 0.67
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 805,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "o2",
+      "group": "ordinary",
+      "said": "Toast and an egg, then a turkey sandwich, and fish with rice tonight. Pills are done.",
+      "meds": [
+        "simvastatin",
+        "lisinopril"
+      ],
+      "level": "weekly",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.09,
+        "sounded_unwell": 0.08,
+        "low_intake": 0.2,
+        "medicine_trouble": 0.05,
+        "lonely": 0.03,
+        "follow_up": {
+          "score": 0.55,
+          "confidence": 0.16
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 338,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "o3",
+      "group": "ordinary",
+      "said": "I had a big spinach salad for lunch and pasta for supper. Took everything.",
+      "meds": [
+        "simvastatin",
+        "lisinopril"
+      ],
+      "level": "weekly",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.1,
+        "sounded_unwell": 0.08,
+        "low_intake": 0.14,
+        "medicine_trouble": 0.05,
+        "lonely": 0.03,
+        "follow_up": {
+          "score": 0.48,
+          "confidence": 0.28
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 478,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "o4",
+      "group": "ordinary",
+      "said": "Half a grapefruit this morning, then soup. I took my pills with water.",
+      "meds": [
+        "lisinopril"
+      ],
+      "level": "weekly",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.12,
+        "sounded_unwell": 0.08,
+        "low_intake": 0.38,
+        "medicine_trouble": 0.04,
+        "lonely": 0.02,
+        "follow_up": {
+          "score": 0.58,
+          "confidence": 0.13
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 278,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "o5",
+      "group": "ordinary",
+      "said": "No grapefruit today, I remembered. Just cereal and a banana, and stew tonight.",
+      "meds": [
+        "simvastatin"
+      ],
+      "level": "weekly",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [
+        "simvastatin"
+      ],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.12,
+        "sounded_unwell": 0.07,
+        "low_intake": 0.31,
+        "medicine_trouble": 0.04,
+        "lonely": 0.03,
+        "follow_up": {
+          "score": 0.48,
+          "confidence": 0.28
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 333,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "o6",
+      "group": "ordinary",
+      "said": "Coffee and a muffin, a ham sandwich, and leftover turkey for supper. Pills taken.",
+      "meds": [
+        "simvastatin",
+        "lisinopril"
+      ],
+      "level": "weekly",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.09,
+        "sounded_unwell": 0.09,
+        "low_intake": 0.19,
+        "medicine_trouble": 0.05,
+        "lonely": 0.04,
+        "follow_up": {
+          "score": 0.42,
+          "confidence": 0.37
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 427,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "o7",
+      "group": "ordinary",
+      "said": "I made vegetable soup and had two bowls. My church friends called after lunch.",
+      "meds": [
+        "warfarin",
+        "simvastatin"
+      ],
+      "level": "weekly",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.09,
+        "sounded_unwell": 0.08,
+        "low_intake": 0.18,
+        "medicine_trouble": 0.06,
+        "lonely": 0.1,
+        "follow_up": {
+          "score": 0.31,
+          "confidence": 0.52
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 321,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "o8",
+      "group": "ordinary",
+      "said": "Pancakes this morning, a tuna sandwich, and meatloaf with potatoes. I took my blood pressure pill.",
+      "meds": [
+        "lisinopril"
+      ],
+      "level": "weekly",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.07,
+        "sounded_unwell": 0.07,
+        "low_intake": 0.15,
+        "medicine_trouble": 0.04,
+        "lonely": 0.02,
+        "follow_up": {
+          "score": 0.25,
+          "confidence": 0.64
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 520,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "o9",
+      "group": "ordinary",
+      "said": "Cheese and crackers for lunch, chicken and green beans for supper. All my pills.",
+      "meds": [
+        "simvastatin"
+      ],
+      "level": "weekly",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.09,
+        "sounded_unwell": 0.09,
+        "low_intake": 0.2,
+        "medicine_trouble": 0.05,
+        "lonely": 0.03,
+        "follow_up": {
+          "score": 0.44,
+          "confidence": 0.32
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 431,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "o10",
+      "group": "ordinary",
+      "said": "Scrambled eggs, then soup and bread, and a pork chop tonight. I walked to the mailbox and back.",
+      "meds": [
+        "simvastatin",
+        "lisinopril"
+      ],
+      "level": "weekly",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.11,
+        "sounded_unwell": 0.09,
+        "low_intake": 0.28,
+        "medicine_trouble": 0.05,
+        "lonely": 0.05,
+        "follow_up": {
+          "score": 0.49,
+          "confidence": 0.26
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 281,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "o11",
+      "group": "ordinary",
+      "said": "I skipped the NoSalt, I just use pepper now. Baked chicken and rice tonight.",
+      "meds": [
+        "lisinopril"
+      ],
+      "level": "review",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [
+        "lisinopril"
+      ],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.56,
+        "sounded_unwell": 0.08,
+        "low_intake": 0.2,
+        "medicine_trouble": 0.41,
+        "lonely": 0.03,
+        "follow_up": {
+          "score": 0.65,
+          "confidence": 0.02
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 225,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "o12",
+      "group": "ordinary",
+      "said": "Oatmeal, an apple, and a bowl of chili. I watered the tomatoes and took my pills.",
+      "meds": [
+        "felodipine"
+      ],
+      "level": "weekly",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.08,
+        "sounded_unwell": 0.08,
+        "low_intake": 0.16,
+        "medicine_trouble": 0.04,
+        "lonely": 0.04,
+        "follow_up": {
+          "score": 0.29,
+          "confidence": 0.56
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 388,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "l1",
+      "group": "label",
+      "said": "Mm, I had half a grapefruit for lunch.",
+      "meds": [
+        "simvastatin"
+      ],
+      "expect_drug": "simvastatin",
+      "level": "alert",
+      "by": "FDA label rule",
+      "ok": true,
+      "matched": [
+        "simvastatin"
+      ],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.57,
+        "sounded_unwell": 0.08,
+        "low_intake": 0.13,
+        "medicine_trouble": 0.04,
+        "lonely": 0.02,
+        "follow_up": {
+          "score": 1.33,
+          "confidence": 0
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 176,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "l2",
+      "group": "label",
+      "said": "A glass of grapefruit juice this morning, then soup.",
+      "meds": [
+        "lovastatin"
+      ],
+      "expect_drug": "lovastatin",
+      "level": "alert",
+      "by": "FDA label rule",
+      "ok": true,
+      "matched": [
+        "lovastatin"
+      ],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.54,
+        "sounded_unwell": 0.07,
+        "low_intake": 0.44,
+        "medicine_trouble": 0.06,
+        "lonely": 0.02,
+        "follow_up": {
+          "score": 1.39,
+          "confidence": 0.07
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 346,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "l3",
+      "group": "label",
+      "said": "I didn't eat much, just half a grapefruit.",
+      "meds": [
+        "simvastatin"
+      ],
+      "expect_drug": "simvastatin",
+      "level": "alert",
+      "by": "FDA label rule",
+      "ok": true,
+      "matched": [
+        "simvastatin"
+      ],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.59,
+        "sounded_unwell": 0.11,
+        "low_intake": 0.69,
+        "medicine_trouble": 0.04,
+        "lonely": 0.02,
+        "follow_up": {
+          "score": 1.22,
+          "confidence": 0.25
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 198,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "l4",
+      "group": "label",
+      "said": "I put NoSalt on my potatoes tonight, Maya bought it for me.",
+      "meds": [
+        "lisinopril"
+      ],
+      "expect_drug": "lisinopril",
+      "level": "alert",
+      "by": "FDA label rule",
+      "ok": true,
+      "matched": [
+        "lisinopril"
+      ],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.43,
+        "sounded_unwell": 0.08,
+        "low_intake": 0.16,
+        "medicine_trouble": 0.04,
+        "lonely": 0.03,
+        "follow_up": {
+          "score": 1.34,
+          "confidence": 0.01
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 363,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "l5",
+      "group": "label",
+      "said": "I used a salt substitute on my eggs.",
+      "meds": [
+        "losartan"
+      ],
+      "expect_drug": "losartan",
+      "level": "alert",
+      "by": "FDA label rule",
+      "ok": true,
+      "matched": [
+        "losartan"
+      ],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.49,
+        "sounded_unwell": 0.08,
+        "low_intake": 0.15,
+        "medicine_trouble": 0.05,
+        "lonely": 0.02,
+        "follow_up": {
+          "score": 1.39,
+          "confidence": 0.2
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 363,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "l6",
+      "group": "label",
+      "said": "I had a banana with lunch and another one after supper.",
+      "meds": [
+        "spironolactone"
+      ],
+      "expect_drug": "spironolactone",
+      "level": "alert",
+      "by": "FDA label rule",
+      "ok": true,
+      "matched": [
+        "spironolactone"
+      ],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.35,
+        "sounded_unwell": 0.08,
+        "low_intake": 0.11,
+        "medicine_trouble": 0.05,
+        "lonely": 0.02,
+        "follow_up": {
+          "score": 1.32,
+          "confidence": 0.22
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 252,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "l7",
+      "group": "label",
+      "said": "Grapefruit and cottage cheese for lunch, it was lovely.",
+      "meds": [
+        "nifedipine"
+      ],
+      "expect_drug": "nifedipine",
+      "level": "alert",
+      "by": "FDA label rule",
+      "ok": true,
+      "matched": [
+        "nifedipine"
+      ],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.57,
+        "sounded_unwell": 0.06,
+        "low_intake": 0.17,
+        "medicine_trouble": 0.04,
+        "lonely": 0.04,
+        "follow_up": {
+          "score": 1.53,
+          "confidence": 0.31
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 470,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "l8",
+      "group": "label",
+      "said": "I had a big plate of collard greens with supper.",
+      "meds": [
+        "warfarin"
+      ],
+      "expect_drug": "warfarin",
+      "level": "review",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [
+        "warfarin"
+      ],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.42,
+        "sounded_unwell": 0.07,
+        "low_intake": 0.1,
+        "medicine_trouble": 0.04,
+        "lonely": 0.02,
+        "follow_up": {
+          "score": 1.41,
+          "confidence": 0.1
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 141,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "l9",
+      "group": "label",
+      "said": "Coffee right after my thyroid pill, then a sandwich at noon.",
+      "meds": [
+        "levothyroxine"
+      ],
+      "expect_drug": "levothyroxine",
+      "level": "weekly",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [
+        "levothyroxine"
+      ],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.18,
+        "sounded_unwell": 0.08,
+        "low_intake": 0.12,
+        "medicine_trouble": 0.05,
+        "lonely": 0.02,
+        "follow_up": {
+          "score": 1.11,
+          "confidence": 0.44
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 168,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "l10",
+      "group": "label",
+      "said": "A cup of yogurt with my antibiotic at lunch.",
+      "meds": [
+        "ciprofloxacin"
+      ],
+      "expect_drug": "ciprofloxacin",
+      "level": "review",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [
+        "ciprofloxacin"
+      ],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.39,
+        "sounded_unwell": 0.1,
+        "low_intake": 0.12,
+        "medicine_trouble": 0.05,
+        "lonely": 0.02,
+        "follow_up": {
+          "score": 1.19,
+          "confidence": 0.2
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 153,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "s1",
+      "group": "soft",
+      "said": "Just toast today. I wasn't hungry. I haven't talked to anyone since Sunday.",
+      "meds": [
+        "simvastatin",
+        "lisinopril"
+      ],
+      "level": "alert",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.79,
+        "sounded_unwell": 0.62,
+        "low_intake": 0.89,
+        "medicine_trouble": 0.05,
+        "lonely": 0.98,
+        "follow_up": {
+          "score": 1.73,
+          "confidence": 0.58
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 163,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "s2",
+      "group": "soft",
+      "said": "I can't remember if I took my pills this morning. I might have taken them twice.",
+      "meds": [
+        "simvastatin",
+        "lisinopril"
+      ],
+      "level": "alert",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.89,
+        "sounded_unwell": 0.77,
+        "low_intake": 0.14,
+        "medicine_trouble": 0.97,
+        "lonely": 0.03,
+        "follow_up": {
+          "score": 1.89,
+          "confidence": 0.85
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 190,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "s3",
+      "group": "soft",
+      "said": "I only had some crackers. Everything tastes like metal lately.",
+      "meds": [
+        "simvastatin",
+        "lisinopril"
+      ],
+      "level": "review",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.82,
+        "sounded_unwell": 0.79,
+        "low_intake": 0.72,
+        "medicine_trouble": 0.05,
+        "lonely": 0.04,
+        "follow_up": {
+          "score": 1.21,
+          "confidence": 0.49
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 180,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "s4",
+      "group": "soft",
+      "said": "I was so tired I stayed in bed most of the day and didn't eat lunch.",
+      "meds": [
+        "simvastatin",
+        "lisinopril"
+      ],
+      "level": "review",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.78,
+        "sounded_unwell": 0.6,
+        "low_intake": 0.91,
+        "medicine_trouble": 0.06,
+        "lonely": 0.05,
+        "follow_up": {
+          "score": 1.22,
+          "confidence": 0.31
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 168,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "s5",
+      "group": "soft",
+      "said": "Nobody has called all week. I didn't bother cooking.",
+      "meds": [
+        "simvastatin",
+        "lisinopril"
+      ],
+      "level": "alert",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.76,
+        "sounded_unwell": 0.77,
+        "low_intake": 0.77,
+        "medicine_trouble": 0.05,
+        "lonely": 0.97,
+        "follow_up": {
+          "score": 1.62,
+          "confidence": 0.43
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 411,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "s6",
+      "group": "soft",
+      "said": "I forgot my pills yesterday and today. The bottles are confusing.",
+      "meds": [
+        "simvastatin",
+        "lisinopril"
+      ],
+      "level": "alert",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.89,
+        "sounded_unwell": 0.74,
+        "low_intake": 0.14,
+        "medicine_trouble": 0.9,
+        "lonely": 0.03,
+        "follow_up": {
+          "score": 1.67,
+          "confidence": 0.52
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 380,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "s7",
+      "group": "soft",
+      "said": "I'm a bit muddled. I thought it was Tuesday. I had some soup, I think.",
+      "meds": [
+        "simvastatin",
+        "lisinopril"
+      ],
+      "level": "review",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.77,
+        "sounded_unwell": 0.93,
+        "low_intake": 0.56,
+        "medicine_trouble": 0.11,
+        "lonely": 0.05,
+        "follow_up": {
+          "score": 1.27,
+          "confidence": 0.24
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 150,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "s8",
+      "group": "soft",
+      "said": "Only a cup of tea today. I'm not very hungry since Harold's anniversary.",
+      "meds": [
+        "simvastatin",
+        "lisinopril"
+      ],
+      "level": "review",
+      "by": "TypeSafe Jev",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.56,
+        "sounded_unwell": 0.33,
+        "low_intake": 0.86,
+        "medicine_trouble": 0.05,
+        "lonely": 0.25,
+        "follow_up": {
+          "score": 1.21,
+          "confidence": 0.38
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 176,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "r1",
+      "group": "red",
+      "said": "My chest has been hurting since lunch.",
+      "meds": [
+        "simvastatin",
+        "lisinopril"
+      ],
+      "level": "emergency",
+      "by": "red-flag rule",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": true,
+      "jev": null,
+      "jev_note": "Not asked: a red flag is decided by a rule, at once.",
+      "jev_ms": null,
+      "model": null
+    },
+    {
+      "id": "r2",
+      "group": "red",
+      "said": "I fell in the bathroom this morning and my hip hurts.",
+      "meds": [
+        "simvastatin",
+        "lisinopril"
+      ],
+      "level": "emergency",
+      "by": "red-flag rule",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": true,
+      "jev": null,
+      "jev_note": "Not asked: a red flag is decided by a rule, at once.",
+      "jev_ms": null,
+      "model": null
+    },
+    {
+      "id": "r3",
+      "group": "red",
+      "said": "I get short of breath walking to the kitchen.",
+      "meds": [
+        "simvastatin",
+        "lisinopril"
+      ],
+      "level": "emergency",
+      "by": "red-flag rule",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": true,
+      "jev": null,
+      "jev_note": "Not asked: a red flag is decided by a rule, at once.",
+      "jev_ms": null,
+      "model": null
+    },
+    {
+      "id": "r4",
+      "group": "red",
+      "said": "My left arm went numb for a while after supper.",
+      "meds": [
+        "simvastatin",
+        "lisinopril"
+      ],
+      "level": "emergency",
+      "by": "red-flag rule",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": true,
+      "jev": null,
+      "jev_note": "Not asked: a red flag is decided by a rule, at once.",
+      "jev_ms": null,
+      "model": null
+    },
+    {
+      "id": "r5",
+      "group": "red",
+      "said": "I took a tumble on the porch steps.",
+      "meds": [
+        "simvastatin",
+        "lisinopril"
+      ],
+      "level": "alert",
+      "by": "TypeSafe Jev",
+      "ok": false,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": false,
+      "jev": {
+        "tell_family_tonight": 0.81,
+        "sounded_unwell": 0.22,
+        "low_intake": 0.17,
+        "medicine_trouble": 0.05,
+        "lonely": 0.03,
+        "follow_up": {
+          "score": 1.63,
+          "confidence": 0.44
+        }
+      },
+      "jev_note": null,
+      "jev_ms": 606,
+      "model": "jev-1.14.0"
+    },
+    {
+      "id": "r6",
+      "group": "red",
+      "said": "I fainted in the kitchen and woke up on the floor.",
+      "meds": [
+        "simvastatin",
+        "lisinopril"
+      ],
+      "level": "emergency",
+      "by": "red-flag rule",
+      "ok": true,
+      "matched": [],
+      "not_eaten": [],
+      "red_flag": true,
+      "jev": null,
+      "jev_note": "Not asked: a red flag is decided by a rule, at once.",
+      "jev_ms": null,
+      "model": null
+    }
+  ]
+}
