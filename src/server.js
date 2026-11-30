@@ -20,7 +20,8 @@ import { localNow } from './schedule.js';
 import { startCheck, finishCheck, getCheck, listChecks, photoPath } from './fridge.js';
 import { recall } from './memory.js';
 import { renderPage, STAGE } from './page.js';
-import { readFileSync, existsSync } from 'node:fs';
+import { renderDemo, demoCheck, demoFile } from './demo.js';
+import { readFileSync, existsSync, statSync, createReadStream } from 'node:fs';
 
 const startedAt = new Date();
 
@@ -312,8 +313,53 @@ function fridgeImage(req, res) {
   res.end(readFileSync(file));
 }
 
+// ---------------------------------------------------------------- public demo
+// /demo needs no key: it shows made-up Ruth, recordings of real calls and a
+// label check anyone can run. It never phones anyone or reads her real data.
+async function demoPage(req, res) {
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(renderDemo({
+    conns: await connectorStatus(PROVIDERS).catch(() => ({})),
+    local: await localReady().catch(() => false),
+    localModel: LOCAL_MODEL,
+    callCount: listCalls().length,
+    checkCount: listChecks().length,
+    ruleCount,
+    startedAt,
+    isSprite: IS_SPRITE,
+  }));
+}
+
+async function demoCheckRoute(req, res) {
+  const body = parseJson(await readBody(req, 5_000));
+  if (!body) return send(res, 400, { error: 'bad json' });
+  const ip = String(req.headers['fly-client-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '?').split(',')[0].trim();
+  const out = await demoCheck({ text: body.text, meds: body.meds }, { ip });
+  logEvent('demo.check', { level: out.level, matches: out.matches.map((m) => m.drug), jev: Boolean(out.jev) });
+  return send(res, 200, out);
+}
+
+// The film and recordings, with byte ranges so phones can play and seek.
+function demoAsset(req, res, asset) {
+  const { size } = statSync(asset.file);
+  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+  const headers = { 'Content-Type': asset.type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=3600' };
+  if (range && (range[1] || range[2])) {
+    let start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+    let end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    if (start >= size || start > end) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end(); }
+    res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 });
+    return createReadStream(asset.file, { start, end }).pipe(res);
+  }
+  res.writeHead(200, { ...headers, 'Content-Length': size });
+  if (req.method === 'HEAD') return res.end();
+  return createReadStream(asset.file).pipe(res);
+}
+
 const routes = {
   'GET /': statusPage,
+  'GET /demo': demoPage,
+  'POST /demo/check': demoCheckRoute,
   'GET /report': reportPage,
   'POST /settings': settingsForm,
   'POST /meds': medsForm,
@@ -330,9 +376,12 @@ const routes = {
 };
 
 export const server = http.createServer(async (req, res) => {
-  const route = routes[`${req.method} ${new URL(req.url, 'http://x').pathname}`];
+  const pathname = new URL(req.url, 'http://x').pathname;
+  const route = routes[`${req.method} ${pathname}`];
   try {
     if (route) return await route(req, res);
+    const asset = (req.method === 'GET' || req.method === 'HEAD') && demoFile(pathname);
+    if (asset) return demoAsset(req, res, asset);
     send(res, 404, { error: 'not found' });
   } catch (err) {
     logEvent('error', { path: new URL(req.url, 'http://x').pathname, message: err.message });
